@@ -1,0 +1,297 @@
+[
+ {
+  "key": "v_m1",
+  "offsetMs": 200,
+  "durationMs": 716
+ },
+ {
+  "key": "v_m2",
+  "offsetMs": 1116,
+  "durationMs": 591
+ },
+ {
+  "key": "v_m3",
+  "offsetMs": 1907,
+  "durationMs": 724
+ },
+ {
+  "key": "v_m4",
+  "offsetMs": 2831,
+  "durationMs": 658
+ },
+ {
+  "key": "v_m5",
+  "offsetMs": 3689,
+  "durationMs": 740
+ },
+ {
+  "key": "v_m6",
+  "offsetMs": 4629,
+  "durationMs": 631
+ },
+ {
+  "key": "v_m7",
+  "offsetMs": 5460,
+  "durationMs": 776
+ },
+ {
+  "key": "v_m8",
+  "offsetMs": 6435,
+  "durationMs": 531
+ },
+ {
+  "key": "v_m9",
+  "offsetMs": 7167,
+  "durationMs": 771
+ },
+ {
+  "key": "v_p1",
+  "offsetMs": 8138,
+  "durationMs": 607
+ },
+ {
+  "key": "v_p2",
+  "offsetMs": 8945,
+  "durationMs": 671
+ },
+ {
+  "key": "v_p3",
+  "offsetMs": 9816,
+  "durationMs": 730
+ },
+ {
+  "key": "v_p4",
+  "offsetMs": 10746,
+  "durationMs": 770
+ },
+ {
+  "key": "v_p5",
+  "offsetMs": 11716,
+  "durationMs": 630
+ },
+ {
+  "key": "v_p6",
+  "offsetMs": 12546,
+  "durationMs": 663
+ },
+ {
+  "key": "v_p7",
+  "offsetMs": 13409,
+  "durationMs": 603
+ },
+ {
+  "key": "v_p8",
+  "offsetMs": 14212,
+  "durationMs": 692
+ },
+ {
+  "key": "v_p9",
+  "offsetMs": 15104,
+  "durationMs": 641
+ },
+ {
+  "key": "v_s1",
+  "offsetMs": 15946,
+  "durationMs": 686
+ },
+ {
+  "key": "v_s2",
+  "offsetMs": 16832,
+  "durationMs": 561
+ },
+ {
+  "key": "v_s3",
+  "offsetMs": 17592,
+  "durationMs": 862
+ },
+ {
+  "key": "v_s4",
+  "offsetMs": 18655,
+  "durationMs": 767
+ },
+ {
+  "key": "v_s5",
+  "offsetMs": 19621,
+  "durationMs": 640
+ },
+ {
+  "key": "v_s6",
+  "offsetMs": 20461,
+  "durationMs": 530
+ },
+ {
+  "key": "v_s7",
+  "offsetMs": 21192,
+  "durationMs": 716
+ },
+ {
+  "key": "v_s8",
+  "offsetMs": 22108,
+  "durationMs": 622
+ },
+ {
+  "key": "v_s9",
+  "offsetMs": 22930,
+  "durationMs": 582
+ },
+ {
+  "key": "v_z1",
+  "offsetMs": 23712,
+  "durationMs": 708
+ },
+ {
+  "key": "v_z2",
+  "offsetMs": 24620,
+  "durationMs": 817
+ },
+ {
+  "key": "v_z3",
+  "offsetMs": 25637,
+  "durationMs": 963
+ },
+ {
+  "key": "v_z4",
+  "offsetMs": 26800,
+  "durationMs": 726
+ },
+ {
+  "key": "v_z5",
+  "offsetMs": 27726,
+  "durationMs": 704
+ },
+ {
+  "key": "v_z6",
+  "offsetMs": 28630,
+  "durationMs": 822
+ },
+ {
+  "key": "v_z7",
+  "offsetMs": 29652,
+  "durationMs": 881
+ },
+ {
+  "key": "v_chi",
+  "offsetMs": 30733,
+  "durationMs": 770
+ },
+ {
+  "key": "v_pon",
+  "offsetMs": 31703,
+  "durationMs": 695
+ },
+ {
+  "key": "v_kan",
+  "offsetMs": 32598,
+  "durationMs": 704
+ },
+ {
+  "key": "v_riichi",
+  "offsetMs": 33502,
+  "durationMs": 596
+ },
+ {
+  "key": "v_flower",
+  "offsetMs": 34298,
+  "durationMs": 636
+ },
+ {
+  "key": "v_robkan",
+  "offsetMs": 35134,
+  "durationMs": 739
+ },
+ {
+  "key": "v_hu",
+  "offsetMs": 36072,
+  "durationMs": 708
+ },
+ {
+  "key": "v_ron",
+  "offsetMs": 36980,
+  "durationMs": 689
+ },
+ {
+  "key": "v_tsumo",
+  "offsetMs": 37869,
+  "durationMs": 662
+ },
+ {
+  "key": "v_flowerwin",
+  "offsetMs": 38731,
+  "durationMs": 988
+ },
+ {
+  "key": "v_double",
+  "offsetMs": 39920,
+  "durationMs": 1150
+ },
+ {
+  "key": "v_triple",
+  "offsetMs": 41269,
+  "durationMs": 1012
+ },
+ {
+  "key": "v_start",
+  "offsetMs": 42481,
+  "durationMs": 810
+ },
+ {
+  "key": "v_exhaust",
+  "offsetMs": 43491,
+  "durationMs": 956
+ },
+ {
+  "key": "v_handend",
+  "offsetMs": 44647,
+  "durationMs": 931
+ },
+ {
+  "key": "v_kyuushu",
+  "offsetMs": 45778,
+  "durationMs": 925
+ },
+ {
+  "key": "v_sanchahou",
+  "offsetMs": 46903,
+  "durationMs": 1038
+ },
+ {
+  "key": "v_renchan",
+  "offsetMs": 48141,
+  "durationMs": 815
+ },
+ {
+  "key": "v_gameend",
+  "offsetMs": 49156,
+  "durationMs": 834
+ },
+ {
+  "key": "v_swap_cw",
+  "offsetMs": 50190,
+  "durationMs": 1261
+ },
+ {
+  "key": "v_swap_ccw",
+  "offsetMs": 51651,
+  "durationMs": 1237
+ },
+ {
+  "key": "v_swap_opp",
+  "offsetMs": 53088,
+  "durationMs": 1357
+ },
+ {
+  "key": "v_void_m",
+  "offsetMs": 54645,
+  "durationMs": 816
+ },
+ {
+  "key": "v_void_p",
+  "offsetMs": 55661,
+  "durationMs": 617
+ },
+ {
+  "key": "v_void_s",
+  "offsetMs": 56478,
+  "durationMs": 587
+ }
+]

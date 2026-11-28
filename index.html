@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#15352a" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <title>麻将</title>
+    <!-- Boot 静态启动画面（TASK-046 §1.3，node1）：覆盖"脚本下载 + 存档读取"这段空白；style.css 随主包加载、晚于 HTML，故样式内联于此。
+         首屏 root.replaceChildren(...) 时自然移除，无计时、无移除逻辑。构建号由 vite.config.mjs transformIndexHtml 注入。 -->
+    <style>
+      html,body{height:100%;margin:0}
+      body{background:#0e2620;color:#e8e4d9;font-family:"Hiragino Sans","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+      .boot{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;text-align:center;position:relative}
+      .boot-title{font-size:52px;letter-spacing:.3em;color:#d4a24c;font-weight:300}
+      .boot-sub{font-size:15px;letter-spacing:.34em;color:#9aa79f;font-weight:400;margin:0}
+      .boot-status{font-size:12px;color:#9aa79f}
+      .boot-foot{position:absolute;left:0;right:0;bottom:0;border-top:1px solid #2c4a3e;padding:10px 28px;display:flex;justify-content:space-between;font-size:11px;color:#9aa79f}
+    </style>
+  </head>
+  <body>
+    <div id="app"><div class="boot" data-boot="1">
+      <div class="boot-title">麻 雀</div>
+      <h1 class="boot-sub">OFFLINE　MAHJONG</h1>
+      <div class="boot-status">正在启动…</div>
+      <div class="boot-foot"><span>engine build __BUILD_ID__</span><span>完全离线运行</span></div>
+    </div></div>
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,512 @@
+/* 对局界面样式（TASK-019 §1.4 / §7.3 / §7.5 / §7.7）：系统字体；牌面精灵图是本地打包资产（DEC-077，非外链）。
+   牌桌是固定尺寸舞台：所有区域尺寸写死，与牌数无关；窗口变小时由 paint.ts 整体等比缩放。 */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --felt:#15352a; --felt-2:#0e2620; --ink:#e8e4d9; --ink-dim:#9aa79f;
+  --gold:#d4a24c; --gold-dim:#8a6b32; --line:#2c4a3e;
+  --tile:#f2ece0; --tile-edge:#cdc4b0; --tile-ink:#23201a; --red:#e0342a;
+  /* 固定牌桌常量（TASK-020 W3）：与 render 的 STAGE_W/STAGE_H/RIVER_ROWS/RIVER_ROW_SIZE 一一对应，
+     styleConstants.test.ts 逐个对账，任一漂移即红 */
+  --stage-w:960; --stage-h:918; --river-rows:4; --river-cols:6;
+}
+html,body{height:100%}
+body{background:var(--felt-2);color:var(--ink);overflow:hidden;
+  font-family:"Hiragino Sans","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+/* TASK-094 ▢-5 A（DEC-310）：繁体专用字体栈（<html lang="zh-Hant">，由 game.ts 随界面语言设定）；简体那串不动。
+   button / input 不继承 font-family（浏览器缺省样式给系统字体）：繁体下实测按钮落到 Noto Sans TC、正文为微软正黑体，故一并指定 */
+:lang(zh-Hant) body,:lang(zh-Hant) button,:lang(zh-Hant) input{font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif}
+/* TASK-095 ▢-6 A（DEC-312）：日文字体栈（<html lang="ja">）；同繁体，button / input 一并指定。selftest-architecture 断言本规则与繁体规则各覆盖 body / button（2 级） */
+:lang(ja) body,:lang(ja) button,:lang(ja) input{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo","Noto Sans JP",system-ui,sans-serif}
+/* TASK-096 ▢-7 A（DEC-314）：英文字体栈（<html lang="en">）；同繁体 / 日文，button / input 一并指定（selftest-architecture 096-7 断言覆盖 body / button，2 级） */
+:lang(en) body,:lang(en) button,:lang(en) input{font-family:system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+#app{width:100%;height:100%;display:flex;justify-content:center;align-items:center}
+.shell{position:relative;flex:0 0 auto}
+.stage{position:absolute;left:0;top:0;width:calc(var(--stage-w) * 1px);height:calc(var(--stage-h) * 1px);transform-origin:0 0;background:var(--felt);border:1px solid var(--line);
+  border-radius:10px;padding:8px 20px;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── 底部事件行（TASK-053：顶栏与底栏已去掉，DEC-173）── */
+.events{height:22px;font-size:13px;color:var(--ink-dim);text-align:right;white-space:nowrap;overflow:hidden}
+
+/* ── 牌桌（固定网格）── */
+.table{height:604px;width:820px;align-self:center;display:grid;
+  grid-template-columns:130px 170px 220px 170px 130px;grid-template-rows:96px 164px 180px 164px}
+.seat{display:flex;flex-direction:column;gap:4px;min-width:0}
+.seat-label{height:16px;font-size:12px;color:var(--ink-dim);letter-spacing:.06em;white-space:nowrap}
+.seat.top{grid-column:1/6;grid-row:1;align-items:center}
+.seat.left{grid-column:1;grid-row:2/5;align-items:flex-start}
+.seat.right{grid-column:5;grid-row:2/5;align-items:flex-end}
+.seat-body{display:flex;gap:8px}
+.seat.top .seat-body{flex-direction:column;align-items:center;gap:4px}
+/* TASK-053 §1.3：手牌行（列）按内容取宽（高），头像 56 px 贴在右手端、同一中线（.hand-line 的 align-items:center）。
+   对家：行首（画面左），行在座位区内居中；左右家：手牌列从座位区顶端排起，下家头像在列首、上家在列尾。
+   左右家列高预算：座位区 164+180+164 ＝ 508，减名牌 28 与间距 4 ＝ 476 ＝ 14 张横置小牌（14×28 + 13×2 ＝ 418）+ 间距 2 + 头像 56 */
+.hand-line{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.seat.left .hand-line,.seat.right .hand-line{flex-direction:column;gap:2px}
+.seat.left .seat-body,.seat.right .seat-body{align-items:flex-start}
+.seat.top .backs{height:38px;display:flex;gap:2px}
+.seat.top .melds{width:420px;height:30px;display:flex;gap:8px;justify-content:center}
+.seat.left .backs,.seat.right .backs{width:38px;display:flex;flex-direction:column;gap:2px}
+.seat.left .melds,.seat.right .melds{width:32px;height:440px;display:flex;flex-direction:column;gap:6px}
+.seat.right .seat-body{flex-direction:row-reverse}
+/* DEC-176：下家手牌列固定在远离头像的一端（下端），摸牌 / 鸣入的那张从头像一侧（上端）长出——与上家（固定上端、长向头像）、
+   对家（居中）一样，接牌打牌时头像随之移动一张牌位。名牌空位挪到列下（下家人像本就向上伸），远端定在牌桌 y 572：
+   14 张横置小牌 418 + 2 + 槽 56 ＝ 476 ＝ 508 − 名牌空位 28 − 间距 4，满手时槽顶恰在座位区顶边 */
+.seat.right>.plate-gap{order:1}
+.seat.right .seat-body{flex:1;align-items:flex-end}
+.meld{display:flex;gap:1px;align-items:flex-end}
+.meld.v{flex-direction:column;align-items:flex-start}
+
+/* ── 牌河（每家固定 4 行 × 6 格，朝中央；超容量压缩进第 4 行，不撑大）── */
+.river{display:flex;gap:2px;place-self:center}
+.rrow{display:flex;gap:2px}
+.river.bottom,.river.top{flex-direction:column;width:200px;height:calc(var(--river-rows) * 40px + 4px)}
+.river.bottom{flex-direction:column-reverse}
+.river.bottom .rrow,.river.top .rrow{height:38px;min-width:0;max-width:calc(var(--river-cols) * 30px)}
+.river.top .rrow{flex-direction:row-reverse}
+.river.top{grid-column:3;grid-row:2}
+.river.bottom{grid-column:3;grid-row:4}
+.river.left,.river.right{width:calc(var(--river-rows) * 40px + 10px);height:calc(var(--river-cols) * 30px)}
+.river.left .rrow,.river.right .rrow{width:38px;flex-direction:column;max-height:calc(var(--river-cols) * 30px)}
+.river.left{grid-column:2;grid-row:3}
+.river.right{grid-column:4;grid-row:3;flex-direction:row-reverse}
+.river.right .rrow{flex-direction:column-reverse}
+.river .rrow:last-child .t{flex-shrink:1}
+
+/* ── 中央信息框 ── */
+.center{grid-column:3;grid-row:3;width:220px;height:180px;place-self:center;background:#0d2a2199;border:1px solid var(--line);
+  border-radius:6px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--ink-dim)}
+.center .round{font-size:20px;color:var(--gold);letter-spacing:.1em}
+.center .dora{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:3px}
+.center .dora-row{display:flex;gap:2px;height:38px}
+/* 牌谱查看出错位置 / 载入中（TASK-053：原在顶栏进度处）；平时不出这一行 */
+.center .status{font-size:11px;line-height:13px;color:#e0a060;text-align:center}
+
+/* ── 自家（下方）── */
+.own{height:96px;display:flex;flex-direction:column;align-items:center;gap:2px}
+/* TASK-052 §1.1：手牌与副露按内容取宽、副露紧随手牌（14 px），整行左对齐、固定起点——手牌第一张不随副露数移动。
+   起点＝无副露 13+1 张（14×40 + 13×3 + 摸牌前 14 ＝ 613 px）在 960 px 舞台上居中：(960 − 613) / 2 ≈ 173，减舞台左内边距 20 ⇒ 153。
+   最宽 675 px（手牌 + 副露含横置牌，TASK-052 §7 按 CSS 实值重算；原注"613 px（无副露 / 一杠）"有误，REVIEW-TASK-052 I4）。
+   TASK-053：观战 / 牌谱查看时行尾再接 56 px 头像（间距 14）：173 + 675 + 14 + 56 ＝ 918 < 960 − 20 */
+.own-row{display:flex;gap:14px;align-items:flex-end;justify-content:flex-start;width:100%;padding-left:153px}
+.own-hand{flex:0 0 auto;height:56px;display:flex;gap:3px;align-items:flex-end}
+.own-melds{flex:0 0 auto;height:38px;display:flex;gap:8px;align-items:flex-end}
+.own-melds:empty{display:none} /* 无副露时不占位：行尾头像与手牌的间距恒为 14（TASK-053 DoD 4） */
+.own-row>.av-slot{align-self:center}
+.drawn{margin-left:14px}
+
+/* ── 牌 ── */
+.t{--w:40px;--h:54px;position:relative;display:block;width:var(--w);height:var(--h);flex:0 0 auto}
+.t.sm{--w:28px;--h:38px}
+.t.xs{--w:22px;--h:30px}
+.t.side{width:var(--h);height:var(--w)}
+.t .in{position:relative;display:block;width:var(--w);height:var(--h);border-radius:4px;overflow:hidden;
+  background:var(--tile);border:1px solid var(--tile-edge);border-bottom-width:3px;color:var(--tile-ink);
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--w) * .42)}
+.t.side .in{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)}
+.t .f{position:absolute;inset:0;display:none}
+.t .tx{position:relative}
+.t.red .tx{color:var(--red)}
+.t.back .in{background:linear-gradient(160deg,#2c6047,#1d4433);border-color:#1a3d2e}
+.t.back .tx{display:none}
+/* 精灵图已加载（main.ts 探测成功后给 <html> 加 .sprites）：显示图层、隐藏文字；否则保持文字牌回退（INV-A8） */
+.sprites .t .f{display:block;background-image:url(../assets/mahjong-tiles.webp);background-repeat:no-repeat;
+  background-size:900% 500%;background-position:calc(var(--c) * 12.5%) calc(var(--r) * 25%)}
+.sprites .t .tx{display:none}
+.sprites .t .in{border:0;background:none}
+/* 赤五：红边（5 筒/5 索图中的红色中心是标准牌面，不是赤宝牌）；白板：细边框 */
+.t.red .in::after,.t.white .in::after{content:"";position:absolute;inset:0;border-radius:4px;pointer-events:none}
+.t.red .in::after{border:2px solid var(--red)}
+.t.white .in::after{border:1px solid #8a8a7a}
+.t.dn{opacity:.45}
+.t.riichi .in{outline:2px solid #e8a33d;outline-offset:-2px}
+.t.latest{filter:drop-shadow(0 0 4px var(--gold))}
+.t.latest .in{outline:2px solid var(--gold);outline-offset:1px}
+.t.can{cursor:pointer}.t.can:hover{transform:translateY(-4px)}
+.t.off .in{filter:brightness(.62)}
+
+/* ── 辅助显示卡（TASK-032，node5:136-145 的 KPI 横排；卡槽固定高度，关掉全部开关时留空槽，舞台尺寸不变）── */
+.assist-slot{height:76px;margin-top:4px;display:flex;justify-content:center}
+.assist{width:640px;height:76px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.assist .kcell{background:#0d2a2180;border:1px solid var(--line);border-radius:6px;padding:8px 12px;overflow:hidden}
+.assist .k{font-size:11px;letter-spacing:.08em;color:var(--ink-dim)}
+.assist .v{font-size:22px;font-weight:700;margin-top:2px;line-height:1.2;font-variant-numeric:tabular-nums}
+.assist .u{font-size:11px;color:var(--ink-dim);margin-left:3px;font-weight:400}
+.assist .ksub{font-size:10px;color:var(--ink-dim);margin-top:1px}
+/* 观战四家向听（TASK-047，node5b .kpi 四列）：同一卡槽高度，四格一行 */
+.assist[data-spectate="shanten"]{width:880px;grid-template-columns:repeat(4,1fr)}
+
+/* ── 操作条（固定高度：槽位行 + 候选行）── */
+.barwrap{height:96px;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:8px;border-top:1px solid var(--line);margin-top:4px}
+.bar{height:44px;display:flex;gap:8px;align-items:center;justify-content:center}
+/* TASK-096 ▢-12 A（DEC-314，台账 ⑲）：英文操作条按钮不折行（"Void m (5)"折成两行即纵向越出 44 px 的操作条）；
+   REVIEW-TASK-096 W1 修复时冒烟第⑭路查出日文定缺步同样折行（"缺萬（2）"与"オート"等，操作条 52 px），开发者 2026-11-18 裁定一并修（DEC-待编号（096-6））：
+   规则扩到 :lang(ja)，日文定缺提示同时改短。简体 / 繁体不折行（实测），不加 */
+:lang(en) .bar .btn,:lang(ja) .bar .btn{white-space:nowrap}
+.cands{height:38px;display:flex;gap:6px;align-items:center;justify-content:center}
+.btn{padding:9px 20px;border:1px solid var(--gold-dim);border-radius:4px;background:#1c4034;color:var(--ink);font-size:15px;cursor:pointer}
+.btn.off,.btn:disabled{background:#12241d;border-color:#24382f;color:#5d6b63;cursor:default}
+.btn.on{background:var(--gold);color:#1a1a16;border-color:var(--gold);font-weight:700}
+.btn.primary{background:var(--gold);border-color:var(--gold);color:#1a1a16;font-weight:700}
+.cand{font-size:14px;padding:6px 14px}
+/* 操作条右侧（TASK-048，node5 .actbar .sep）：分隔线 + 自动（TASK-047 起接通）/ 帮助 / 退出；z 序高于浮层，局结果浮层开着时也可点退出 */
+.bar .sep{width:1px;height:26px;background:var(--line);margin:0 6px}
+.btn.side{position:relative;z-index:4}
+.btn.side:disabled{background:transparent}
+/* 帮助浮层（规则摘要；与准备屏"规则"区块同一组行） */
+.overlay.help .card{width:440px;min-width:0}
+/* 终局统计四格（TASK-048，node7 .kpi） */
+.rstats .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.rstats .kcell{background:#0d2a2180;border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.rstats .k{font-size:11px;letter-spacing:.08em;color:var(--ink-dim)}
+.rstats .v{font-size:22px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+.rstats .u{font-size:11px;color:var(--ink-dim);margin-left:3px;font-weight:400}
+
+/* ── 局末/场末浮层（覆盖在舞台上，不改变舞台尺寸）── */
+/* TASK-068 G-4（DEC-248）：浮层高于牌桌人像（.figure z 2），低于操作条右侧按钮（.btn.side z 4） */
+.overlay{position:absolute;inset:0;background:#0a1612d9;display:flex;align-items:center;justify-content:center;z-index:3}
+.overlay .card{background:var(--felt);border:1px solid var(--gold-dim);border-radius:8px;padding:20px 28px;display:flex;flex-direction:column;
+  gap:10px;min-width:420px;max-width:760px;max-height:780px}
+.overlay h2{color:var(--gold);font-size:18px;letter-spacing:.08em}
+.overlay .lines{overflow:auto;display:flex;flex-direction:column;gap:2px}
+.overlay .line{font-size:14px;line-height:1.5;min-height:1.5em;white-space:pre-wrap}
+
+/* ── 局末选项条（占用操作条位置，同一固定高度）/ 结果浮层 / 主界面占位（TASK-020）── */
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink-dim)}
+/* TASK-104 ⓐ（REVIEW-TASK-099 W1，DEC-331 ⑥）：.btn.ghost / .btn.primary 写在 .btn:disabled 之后、同优先级，置灰被盖掉；此处按同一组值再声明一次 */
+.btn.ghost:disabled,.btn.primary:disabled{background:#12241d;border-color:#24382f;color:#5d6b63;cursor:default}
+.barwrap.choice .bar{gap:16px}
+.overlay .card{gap:14px;min-width:560px;max-width:880px}
+.overlay.round .card{width:860px}
+.overlay.match .card{width:600px}
+.rhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--ink-dim);letter-spacing:.06em}
+.rgrid{display:grid;grid-template-columns:1.45fr 1fr;gap:12px;max-height:600px;overflow:auto}
+.rcol{display:flex;flex-direction:column;gap:12px}
+.rcard{background:#12302680;border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.rcard h3{font-size:13px;letter-spacing:.1em;color:var(--gold);font-weight:600;margin-bottom:8px}
+.rhand{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px}
+.rmeld{display:flex;gap:1px;margin-right:8px}
+.rt{width:100%;border-collapse:collapse;font-size:13px}
+.rt th,.rt td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.rt th{color:var(--ink-dim);font-weight:600;font-size:11px;letter-spacing:.08em}
+.rt .num{text-align:right;font-variant-numeric:tabular-nums}
+.rnote{margin-top:8px;font-size:12px;color:var(--ink-dim)}
+.rnote.warn{color:#e0a060}
+/* 台式庄家台（TASK-068 §1.4）：与台种表之间留间隔单列一行，行尾小字说明只计涉庄的那一笔 */
+.raside{display:flex;align-items:baseline;gap:10px;margin-top:10px;padding:6px 8px;border:1px dashed var(--line);border-radius:6px;font-size:13px}
+.raside .num{margin-left:auto;font-variant-numeric:tabular-nums}
+.raside .rsmall{font-size:11px;color:var(--ink-dim)}
+.rtenpai{display:flex;align-items:center;gap:8px;min-height:34px;flex-wrap:wrap}
+.rtenpai .who{min-width:88px;font-size:13px;flex:0 0 auto;white-space:nowrap} /* TASK-045：名字 + 头像比方位词长，宽度随内容、不折行 */
+.rtenpai .t{flex:0 0 auto}
+.rtenpai-hand{display:flex;gap:2px}
+.rfoot{display:flex;gap:12px;justify-content:flex-end}
+.home{display:flex;flex-direction:column;align-items:center;gap:18px}
+.home h1{font-size:44px;letter-spacing:.3em;color:var(--gold)}
+.home-sub{color:var(--ink-dim);font-size:14px}
+.home-notice{position:fixed;left:16px;bottom:12px;font-size:12px;color:#e0a060}
+/* TASK-042：继续对局卡片（node2 第一张卡：左标题 + 摘要，右按钮） */
+.resume-card{display:flex;justify-content:space-between;align-items:center;gap:24px;min-width:560px}
+.resume-card h2{margin-bottom:6px}
+.resume-error{margin-top:6px;font-size:12px;color:#e0a060}
+.resume-actions{display:flex;gap:10px;align-items:center}
+/* ── 设置屏（TASK-032 → TASK-043：node2b 四区块——辅助显示 / 演出速度 + 存档（两列）/ 关于）── */
+.settings{width:min(1040px,calc(100vw - 32px));display:flex;flex-direction:column;gap:14px}
+/* 内容高于窗口时在屏内滚动（body 为 overflow:hidden 且 #app 垂直居中，不加则上下被裁；TASK-049 "关于"加行后设置屏首先超高） */
+.settings,.home{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain}
+.settings-head{display:flex;justify-content:space-between;align-items:center}
+.settings-head h1{font-size:20px;letter-spacing:.14em;font-weight:600}
+.settings-card{background:#12302680;border:1px solid var(--line);border-radius:8px;padding:16px}
+.settings-card h2{font-size:15px;letter-spacing:.1em;color:var(--gold);font-weight:600;margin-bottom:12px}
+.settings-table{width:100%;border-collapse:collapse;font-size:13px}
+.settings-table td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
+.settings-table td.num{text-align:right}
+.settings-note{margin-top:10px;font-size:11.5px;color:var(--ink-dim)}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.settings-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 0}
+.settings-card h2+.settings-row{margin-top:0}
+.settings-message{margin-top:10px;font-size:12px;color:#e0a060}
+.badge.on{border-color:#4e9a6a;color:#8fd0a6}
+.btn.danger{background:#5a2a22;border-color:#c0392b;color:#f2d0c8}
+@media(max-width:720px){.settings-grid{grid-template-columns:1fr}}
+/* ── 对局准备屏（TASK-035，node4 的"难度"区块；其余区块不画）── */
+.btn.sm{padding:7px 14px;font-size:13px}
+.prep-levels{display:flex;gap:8px}
+.prep-actions{display:flex;justify-content:flex-end;gap:12px}
+.badge.dev{border-color:var(--gold-dim);color:var(--gold)}
+.sw{display:inline-flex;width:38px;height:21px;border-radius:99px;background:#24382f;border:1px solid var(--line);padding:2px;cursor:pointer}
+.sw i{width:15px;height:15px;border-radius:99px;background:#5d6b63;display:block}
+.sw.on{background:#2b5a44;border-color:#4e9a6a}.sw.on i{background:#8fd0a6;margin-left:17px}
+/* 音量滑块（TASK-102）：同卡片表格右列；百分数等宽数字、定宽，拖动时不跳 */
+.volume-ctl{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end}
+.volume-slider{width:140px;max-width:40vw;margin:0;accent-color:var(--gold);cursor:pointer}
+.volume-pct{min-width:3.6em;text-align:right;font-variant-numeric:tabular-nums}
+/* ── TASK-046：主界面（node2）· 主场选择（node3）· 准备屏两列（node4：左 规则，右 难度 / 你的座位）── */
+.home{width:min(820px,calc(100vw - 32px));align-items:stretch}
+.home-head{display:flex;justify-content:space-between;align-items:flex-start}
+.home-head h1{font-size:44px}
+.home-grid,.venue-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.home-grid .resume-card{grid-column:1/-1;min-width:0}
+.home-entry h2,.venue-head h2{margin-bottom:6px}
+.home-entry-actions{margin-top:14px}
+.settings-card.dim{opacity:.55}
+.venue-select .settings-head{justify-content:flex-start;gap:18px}
+.venue-head{display:flex;justify-content:space-between;align-items:center}
+.venue-card .home-sub{margin:8px 0 14px}
+.venue-foot{display:flex;justify-content:space-between;align-items:center}
+.venue-id{font-size:11px;color:var(--ink-dim)}
+.prep{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}
+.prep>.settings-head,.prep>.prep-actions,.prep>.prep-confirm{grid-column:1/-1}
+.prep-confirm{margin-top:0;text-align:right}
+/* TASK-045：node4 修订 v3 A——左列 规则 / 难度，右列 对手编成 / 你的座位（DOM 顺序 rules → difficulty → opponents → seat） */
+.prep>[data-prep="rules"]{grid-column:1;grid-row:2}
+.prep>[data-prep="difficulty"]{grid-column:1;grid-row:3}
+.prep>[data-prep="opponents"]{grid-column:2;grid-row:2}
+.prep>[data-prep="seat"]{grid-column:2;grid-row:3}
+@media(max-width:720px){.home-grid,.venue-grid,.prep{grid-template-columns:1fr}.prep>[data-prep]{grid-column:auto;grid-row:auto}}
+
+/* ── TASK-045：头像（20 / 40 / 56 px；源图 256×256，带透明通道）· 对手编成 · "更换"面板（修订 mockup v3 A/B）· 对局名牌（C）──
+   TASK-053（DEC-173 ⑦）：全部头像透明——无底色、无边框、无圆角，人物直接画在所在面板 / 牌桌底色上；更换面板的选中 / 当前 / 占用由格子本身表达 */
+.av{display:inline-block;background:transparent;border:0;border-radius:0;object-fit:contain;flex:0 0 auto;vertical-align:middle}
+.av.s20{width:20px;height:20px}
+.av.s40{width:40px;height:40px}
+.av.s56{width:56px;height:56px}
+.who{display:inline-flex;align-items:center;gap:8px}
+.who small{display:block;color:var(--ink-dim);font-size:11px;letter-spacing:.04em}
+.prep-head{display:flex;justify-content:space-between;align-items:center}
+.settings-card .prep-head h2{margin:0}
+.prep-head+.settings-note{margin:8px 0 12px}
+.swap-panel .swap{display:grid;grid-template-columns:200px 1fr;gap:20px}
+.av.full{width:200px;height:400px}
+.swap-title{display:flex;gap:10px;align-items:baseline}
+.swap-title .settings-note{margin:0}
+.swap-name{font-size:22px;font-weight:600;letter-spacing:.08em}
+.prof{margin-top:12px}
+.prof td:first-child{color:var(--ink-dim);width:72px;white-space:nowrap}
+/* TASK-103 ☑-9：16 格 ＝ 宽屏 8 列 × 2 行（面板高度同 12 格时的 6 列 × 2 行）、窄屏 4 列 × 4 行；minmax(0,1fr) 让长名字在格内折行、不撑宽格子 */
+.pick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.pick .c>span{overflow-wrap:anywhere}
+.pick .c{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--ink-dim);background:transparent;
+  padding:6px 2px;border:1px solid transparent;border-radius:6px;text-align:center;line-height:1.3;cursor:pointer;font-family:inherit}
+.pick .c.cur{border-color:var(--line)}
+.pick .c.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold-dim) inset;color:var(--ink)}
+.pick .c.taken{opacity:.38;filter:grayscale(.7);cursor:default}
+@media(max-width:720px){.swap-panel .swap{grid-template-columns:1fr}.av.full{width:160px;height:320px;margin:0 auto}.pick{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* TASK-098（DEC-328）：人物文字编辑——"更换"面板右栏换成表单（标签 | 输入框 | 计数，错误在下一行）或预览（档案 ＋ 桌面名牌示意 ＋ 不可撤销提示）；
+   大名旁"修改"小按钮。输入框字体随界面语言（继承 body 的 :lang 字体栈） */
+.swap-title .btn.sm{padding:3px 12px;font-size:12px;align-self:center}
+/* TASK-103 §1.5：恢复默认的确认行（右栏档案表下方：说明 ＋ 取消 / 确认恢复） */
+.swap-restore>.edit-warn{margin-top:10px}
+.swap-restore>.prep-actions{margin-top:8px}
+/* 编辑时面板常高于矮视口、在屏内滚动：给滚动条留位（覆盖式滚动条的平台）并留 12 px 右距，计数不贴着滚动条（矮视口截图所见） */
+.swap-panel.editing{scrollbar-gutter:stable;padding-right:12px}
+.edit-form{display:flex;flex-direction:column;gap:8px;min-width:0}
+.edit-form>.swap-name{font-size:18px}
+.edit-form>.edit-scope{margin:0 0 4px}
+.edit-row{display:grid;grid-template-columns:96px minmax(0,1fr) 64px;gap:4px 10px;align-items:center}
+.edit-label{font-size:12.5px;color:var(--ink-dim)}
+.edit-input{background:#0d2a21;border:1px solid var(--line);color:var(--ink);border-radius:4px;padding:6px 10px;font-size:13.5px;font-family:inherit;width:100%;min-width:0}
+textarea.edit-input{resize:vertical;line-height:1.45}
+.edit-count{font-size:11px;color:var(--ink-dim);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.edit-count.over{color:#f0c2b6}
+.edit-err{grid-column:2/4;font-size:12px;color:#f0c2b6}
+.edit-actions{margin-top:6px}
+.plate-demo{display:flex;align-items:center;gap:12px;margin-top:12px}
+.plate-demo>.settings-note{margin:0}
+.plate-demo-name{font-size:12.5px;line-height:14px;color:var(--ink);white-space:nowrap;padding:5px 12px;border:1px solid var(--line);border-radius:4px;background:#0d2a2199}
+.edit-warn{margin-top:12px;border-left:3px solid var(--gold-dim);padding:8px 12px;font-size:12.5px;color:var(--ink);background:#0000001f}
+@media(max-width:720px){.edit-row{grid-template-columns:minmax(0,1fr) 56px}.edit-label,.edit-err{grid-column:1/3}}
+/* TASK-100（DEC-332 ☑-5；两步流程 100-6）：大名一行 修改 · 更换形象（一个按钮，立绘与头像一起换）；取景页——左栏取景框（尺寸由 JS 按视口给出：宽 200 / 窄屏 160，头像 1:1、立绘 1:2），
+   框内原图按百分比定位、拖动只改位置（touch-action:none：触屏拖动不滚页面）；右栏 较小提示 · 头像三个实际尺寸预览（112 / 56 / 20）· 不可撤销提示 · 取消 / 确认更换 */
+.swap-title{flex-wrap:wrap}
+.crop-left{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.crop-frame{position:relative;overflow:hidden;touch-action:none;cursor:grab;background:#ffffff;outline:1px solid var(--line);flex:0 0 auto}
+.crop-frame:active{cursor:grabbing}
+.crop-img{position:absolute;max-width:none;max-height:none;user-select:none;-webkit-user-select:none;pointer-events:none}
+.crop-hint{margin:0}
+.crop-frame.picking{cursor:move}
+.crop-frame.picking:active{cursor:move}
+.crop-box{position:absolute;box-sizing:border-box;border:2px solid #ffffff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none}
+.crop-zoom{width:100%;max-width:200px;margin:0;accent-color:var(--gold)}
+.crop-step{font-weight:600}
+.crop-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.crop-side>.edit-warn,.crop-side>.records-error{margin:0}
+.crop-small{margin:0;color:#f0c2b6}
+.crop-previews{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.crop-previews>.settings-note{margin:0;align-self:center}
+.crop-thumb{position:relative;overflow:hidden;background:#ffffff;flex:0 0 auto}
+.crop-thumb.s112{width:112px;height:112px}
+.crop-thumb.s56{width:56px;height:56px}
+.crop-thumb.s20{width:20px;height:20px}
+@media(max-width:720px){.crop-left{align-items:center}}
+/* 名牌：名字一行 + "方位 · 风 · 庄 · 点数"一行（头像贴在手牌右手端，TASK-053）；对家名牌靠左上（对家区只有 96 px 高） */
+.seat-label.plate{height:28px;display:flex;align-items:center;gap:6px;letter-spacing:0}
+.plate .t1{font-size:12.5px;line-height:14px;color:var(--ink)}
+.plate .t2{font-size:10.5px;line-height:13px;color:var(--ink-dim);letter-spacing:.06em}
+.seat.top{position:relative}
+.seat.top>.plate,.seat.top>.plate-gap{position:absolute;left:0;top:0}
+/* DEC-175：行内 56 px 槽位不变；槽上挂"人像"（112 px 头像 + 其下名牌两行），伸进周围空白、不占版面、不挡点击。
+   人像一律朝空白处伸出、不盖住本家手牌：对家槽在牌桌顶边，头像顶对齐槽顶、向下伸；上家槽在手牌列下端，头像顶对齐槽顶、向下伸；
+   下家槽在手牌列上端，名牌底对齐槽底、整体向上伸进右上空白；下方槽在行尾，头像左缘对齐槽左缘、名牌底对齐槽底（不压下面的辅助卡）。
+   左右家水平居中于槽（与手牌列同一竖直中线）。
+   名牌空位 .plate-gap 与原名牌同高，左右家 / 下方的手牌位置不变 */
+.plate-gap{height:28px;flex:0 0 auto}
+.av-slot{position:relative;width:56px;height:56px;flex:0 0 auto}
+.figure{position:absolute;left:50%;top:50%;width:112px;transform:translate(-50%,-56px);display:flex;flex-direction:column;align-items:center;gap:2px;z-index:2;pointer-events:none}
+.seat.top .figure,.seat.left .figure{top:0;transform:translateX(-50%)}
+.seat.right .figure{top:auto;bottom:0;transform:translateX(-50%)}
+.own-row .figure{left:0;top:auto;bottom:0;transform:none}
+.figure .seat-label.plate{height:auto;display:block;text-align:center;white-space:nowrap}
+.av.s112{width:112px;height:112px}
+/* ── TASK-050：牌谱屏（node8，mockup rev050 A）——两卡：导入牌谱文件 · 按 seed 观战；错误就地显示在卡内 ── */
+.records .settings-head{justify-content:flex-start;gap:18px}
+.records-error{margin-top:10px;border-left:3px solid #c96a55;padding:8px 12px;font-size:12.5px;color:#f0c2b6;background:#0000001f}
+.records-seed{background:#0d2a21;border:1px solid var(--line);color:var(--ink);border-radius:4px;padding:9px 12px;font-size:14px;width:180px;font-variant-numeric:tabular-nums}
+/* ── TASK-052（mockup rev052 C）：终局第 1 名立绘两栏（角格头像已由 TASK-053 移到手牌右手端）── */
+.overlay.match[data-champion] .card{width:860px}
+.champ-grid{display:grid;grid-template-columns:200px 1fr;gap:20px}
+.champ-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.champ-cap{text-align:center;font-size:12px;color:var(--gold);margin-top:6px;letter-spacing:.1em}
+
+/* ── 花牌（TASK-059；开发者试玩裁决 2026-10-28：花牌是露牌的一部分）：他家副露区分两排——外侧吃 / 碰 / 杠、内侧（靠牌桌中央）花牌；
+   本家花牌一排挂在名牌（观战 / 牌谱查看时为名牌空位）右侧 6 px、竖直对中，本家副露回到一排（TASK-059c）。
+   TASK-059c（开发者 2026-10-29，DEC-226）：AI 手牌背面、副露、花牌、牌河同为 24×32（fx；本家副露 xs 在此之下同尺寸）。只在有花牌行时（.fl）生效，立直版面不变。
+   空间（牌桌逻辑像素，真实浏览器量得）：对家 手牌行 32（人像槽 56 → 32，人像位置不变）+ 4 + 副露 32 + 8（.seat.top .melds 的间距）+ 花 32 ⇒ 花排底 108 ≤ 对家牌河顶 120；
+   左右家 手牌列 64（槽 56 + 8）+ 副露列 32 + 2 + 花列 32 ＝ 130 ＝ 座位列宽；下家两列从下端（y 572，DEC-176 远端）排起、向人像一侧长；
+   本家 名牌 28 高、花牌 32 高对中，上沿伸出本家区 2 px（落在牌河右侧空白），手牌行位置不变 ── */
+.t.fx{--w:24px;--h:32px}
+.table.fl .seat .backs .t.sm{--w:24px;--h:32px}
+.table.fl .seat.top .backs{height:32px}
+.table.fl .seat.left .backs,.table.fl .seat.right .backs{width:32px}
+.table.fl .seat.top .av-slot{height:32px}
+.melds.fl{display:flex;gap:2px}
+.melds.fl .meld-row{display:flex;gap:6px}
+.flowers{display:flex;gap:1px;align-items:center}
+.flowers .lab{font-size:10px;color:var(--ink-dim);margin-right:3px}
+.seat.top .melds.fl{height:auto;flex-direction:column;align-items:center}
+.seat.top .melds.fl .meld-row{height:32px;align-items:flex-end}
+.seat.top .melds.fl .flowers{height:32px}
+.seat.left .melds.fl,.seat.right .melds.fl{width:auto;flex-direction:row;align-items:flex-start;gap:2px}
+.seat.right .melds.fl{flex-direction:row-reverse;align-items:flex-end}
+.seat.left .melds.fl .meld-row,.seat.right .melds.fl .meld-row{flex-direction:column;width:32px;gap:4px}
+.seat.left .melds.fl .flowers,.seat.right .melds.fl .flowers{flex-direction:column;width:32px}
+.seat.right .melds.fl .meld-row,.seat.right .melds.fl .flowers{flex-direction:column-reverse}
+.seat.left .melds.fl .flowers .lab{margin:0 0 3px}
+.seat.right .melds.fl .flowers .lab{margin:3px 0 0}
+.own-melds.fl .meld-row{align-items:flex-end;gap:8px}
+/* TASK-068（DEC-248）：17 槽（十六张，舞台 data-hand-slots，不认规则集）
+   G-1 观战 / 牌谱查看下方座位亮牌 40×54 → 34×46，行尾人像留在舞台内；人机视图不变
+   G-3 对家副露行左侧留 16 px，不进对家人像 */
+.stage[data-hand-slots="17"]:is([data-mode=spectate],[data-mode=replay]) .own-hand .t{--w:34px;--h:46px}
+.stage[data-hand-slots="17"] .seat.top .melds.fl .meld-row{padding-left:16px}
+.own-melds.fl:not(:has(.meld)){display:none} /* 同 .own-melds:empty：花牌移走后无副露即不占位，行尾头像间距恒 14 */
+.own-melds.fl .t.xs{--w:24px;--h:32px}
+.own>.seat-label,.own>.plate-gap{position:relative}
+.own>.seat-label>.flowers,.own>.plate-gap>.flowers{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);height:32px;white-space:nowrap}
+/* 有花牌行时牌河 24×32（原 28×38），对家牌河贴本格下沿：腾出的空间给对家副露区下方的花牌一排（32 高，TASK-059c） */
+.table.fl .river .t.sm{--w:24px;--h:32px}
+.table.fl .river.bottom,.table.fl .river.top{height:calc(var(--river-rows) * 34px + 4px)}
+.table.fl .river.bottom .rrow,.table.fl .river.top .rrow{height:32px;max-width:calc(var(--river-cols) * 26px)}
+.table.fl .river.top{align-self:end}
+.table.fl .river.left,.table.fl .river.right{width:calc(var(--river-rows) * 34px + 10px);height:calc(var(--river-cols) * 26px)}
+.table.fl .river.left .rrow,.table.fl .river.right .rrow{width:32px;max-height:calc(var(--river-cols) * 26px)}
+/* 过水提示（TASK-059 C‴）：中央框最下一行，同牌谱查看状态行的位置 */
+.center .status.pass{margin-top:auto;color:#f0c07a;border:1px solid #c8963e;border-radius:4px;padding:1px 6px}
+/* 规则小字（港式中央框） */
+.center .rule-note{font-size:11px}
+
+/* ── TASK-075 川式（§1.3 / §1.4 / §1.5）：五行牌河（舞台 data-river-rows，不认规则集）、缺门标记、已和者推倒、局前选牌行、
+   本家"新"牌与定缺门牌、中央框附加行、局结果逐笔表。A 段初版，几何按截图门批准版调整 ── */
+.stage[data-river-rows="5"]{--river-rows:5}
+.seat-mark{margin-left:6px;padding:0 5px;border:1px solid var(--gold-dim);border-radius:3px;color:var(--gold);font-size:11px;letter-spacing:0}
+.hand.won{display:flex;gap:2px;align-items:center}
+.seat.top .hand.won{height:38px}
+.seat.left .hand.won,.seat.right .hand.won{width:38px;flex-direction:column}
+.hand.won .t.win{margin-left:6px;filter:drop-shadow(0 0 3px var(--gold))}
+.seat.left .hand.won .t.win,.seat.right .hand.won .t.win{margin-left:0;margin-top:6px}
+.won-note{font-size:11px;color:var(--gold);white-space:nowrap;margin-left:6px}
+.seat.left .won-note,.seat.right .won-note{margin-left:0;writing-mode:vertical-rl}
+.own-hand .t.picked{transform:translateY(-10px)}
+.own-hand .t.fresh .in::before{content:attr(data-badge);position:absolute;right:1px;top:1px;z-index:1;font-size:10px;line-height:12px;padding:0 2px;border-radius:2px;background:var(--gold);color:#1a1a16}
+.own-hand .t.voidt .in{filter:brightness(.62)}
+.bar .collect-prompt{font-size:13px;color:var(--ink-dim);margin-right:6px;white-space:nowrap}
+.center .line{font-size:11px;line-height:13px;color:var(--ink);text-align:center}
+.rt.steps th,.rt.steps td{padding:4px 6px}
+.rt.steps td.num:empty::after{content:""}
+/* TASK-075 截图门开发者意见：川式无花，信息栏（缺门 / 已和两行文字）放在花牌行的位置，桌面按港式花牌版面（.table.fl，24 × 32）。
+   对家：手牌 32 + 4 + 副露 32 + 4 + 信息栏 24 ＝ 96 ＝ 牌河格上沿；5 行牌河 22 × 30（行距 32）：上下 5 × 32 + 4 ＝ 164、左右 5 × 32 + 10 ＝ 170，恰为格子 */
+.info{display:flex;flex-direction:column;justify-content:center;font-size:11px;line-height:11px;color:var(--gold);white-space:nowrap;border:1px solid var(--gold-dim);border-radius:4px;background:#0d2a21cc;padding:0 6px}
+/* 信息栏常在、有框（开发者 2026-11-06："信息栏又不见了"——原无框、空行时宽 2 px）；未定缺 / 未和时字色转暗 */
+.info .info-l{min-width:96px}
+.info.v .info-l{min-width:0;min-height:96px}
+.info .info-l:empty::before{content:"\00a0"}
+.seat.top .melds.fl:has(.info){gap:4px}
+.seat.top .melds.fl .info{height:24px;align-items:flex-start;align-self:center} /* 居中于副露区（同港式花牌行）：对家人像已固定在左端 x 182–294，不再漂进来 */
+.info.v{display:block;writing-mode:vertical-rl;width:32px;line-height:14px;padding:6px 0}
+.seat.right .melds.fl .info.v{align-self:flex-end}
+.own>.seat-label>.info,.own>.plate-gap>.info{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);height:24px}
+.table.fl .seat .hand.won .t.sm{--w:24px;--h:32px}
+.table.fl .seat.top .hand.won{height:32px}
+.table.fl .seat.left .hand.won,.table.fl .seat.right .hand.won{width:32px}
+.stage[data-river-rows="5"] .table.fl .river .t.sm{--w:22px;--h:30px}
+.stage[data-river-rows="5"] .table.fl .river.bottom,.stage[data-river-rows="5"] .table.fl .river.top{height:calc(var(--river-rows) * 32px + 4px)}
+.stage[data-river-rows="5"] .table.fl .river.bottom .rrow,.stage[data-river-rows="5"] .table.fl .river.top .rrow{height:30px;max-width:calc(var(--river-cols) * 24px)}
+.stage[data-river-rows="5"] .table.fl .river.left,.stage[data-river-rows="5"] .table.fl .river.right{width:calc(var(--river-rows) * 32px + 10px);height:calc(var(--river-cols) * 24px)}
+.stage[data-river-rows="5"] .table.fl .river.left .rrow,.stage[data-river-rows="5"] .table.fl .river.right .rrow{width:30px;max-height:calc(var(--river-cols) * 24px)}
+/* TASK-075 截图门 G-2（批准 2026-11-06）：'blood' 局结果紧凑——两栏等宽、和牌块手牌 22 × 30、番种一行、合计单列、逐笔表不折行（实测 9 盘最高 577 ≤ 600） */
+.rgrid.blood{grid-template-columns:1fr 1fr}
+.rgrid.blood [data-win] .rhand .t.sm{--w:22px;--h:30px}
+.rgrid.blood [data-win] .rhand{margin-bottom:4px}
+.rgrid.blood [data-win] .rt{display:flex;flex-wrap:wrap;gap:2px 14px}
+.rgrid.blood [data-win] .rt tr{display:flex;gap:6px}
+.rgrid.blood [data-win] .rt td{border:0;padding:2px 0}
+.rgrid.blood [data-win] .rt tr:last-child{width:100%;border-top:1px solid var(--line);padding-top:4px}
+.rgrid.blood [data-win] .rt tr:last-child td.num{margin-left:auto}
+.rgrid.blood .rcard{padding:10px 12px}
+.rgrid.blood .rcard h3{margin-bottom:6px}
+.rgrid.blood .rt th,.rgrid.blood .rt td{padding:4px 6px;white-space:nowrap}
+.rgrid.blood .rtenpai{min-height:28px}
+/* 对家人像固定（开发者 2026-11-06，四套共用；取代"对家行居中"）：座位体定宽 420（＝ 副露区，x 200–620），手牌行靠左、左外边距使满手（--hs 张、无多出）时
+   人像与手牌整体居中于 x 410——即原居中版面的满手位置；摸入 / 鸣入那张（data-extra）插在人像侧：人像外移一张牌位（--pitch），打出后回位（人像"抖动"保留）；
+   副露 / 推倒使手牌变短时从远端缩，人像不动，不再随居中漂进对家牌河。行宽 ＝ 槽 56 + 间距 8 + 张数 × 牌距 − 2 */
+.seat.top .seat-body{width:420px}
+.seat.top .hand-line{--hs:13;--pitch:30px;align-self:flex-start;margin-left:calc(210px - (62px + var(--hs) * var(--pitch)) / 2)}
+.stage[data-hand-slots="17"] .seat.top .hand-line{--hs:16}
+.table.fl .seat.top .hand-line{--pitch:26px}
+.seat.top .hand-line[data-extra="1"]{margin-left:calc(210px - (62px + var(--hs) * var(--pitch)) / 2 - var(--pitch))}
+
+/* ── TASK-085 血流（§1.4 / §1.5）：和牌张条（接在信息栏之后，18 × 24 与信息栏同高）、点和"点"角标、局结果卡内滚动区。几何按截图门批准版（G-2~G-5，开发者 2026-11-12）── */
+.info-wrap{display:flex;gap:4px;align-items:center}
+.info-wrap.v{flex-direction:column}
+.wstrip{display:flex;gap:1px;align-items:center}
+.info-wrap.v .wstrip{flex-direction:column}
+.seat.right .info-wrap.v,.seat.right .info-wrap.v .wstrip{flex-direction:column-reverse}
+.t.wx{--w:18px;--h:24px}
+.t.wcalled .in::after{content:attr(data-badge);position:absolute;right:0;top:0;z-index:1;font-size:9px;line-height:10px;padding:0 1px;border-radius:2px;background:var(--gold);color:#1a1a16}
+.seat.top .melds.fl .info-wrap{height:24px;align-self:center}
+.seat.right .melds.fl .info-wrap.v{align-self:flex-end}
+.own>.seat-label>.info-wrap,.own>.plate-gap>.info-wrap{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);height:24px}
+.own .info-wrap>.info{height:24px}
+/* G-2：对家信息栏 + 和牌张条左端贴人像右侧（x 300），张条向右长（11 张右端 ≈ 622 < 下家列 690） */
+.seat.top .melds.fl .info-wrap{align-self:flex-start;margin-left:100px}
+/* G-3：观战（下方座位人像在行尾）本家信息栏 + 张条移到名牌位左侧，张条向左长 */
+.stage[data-mode=spectate] .own>.plate-gap>.info-wrap{left:auto;right:calc(100% + 6px);flex-direction:row-reverse}
+/* 局结果卡内滚动区（▢-5）：左栏（和牌块 + 本盘结束）与逐笔表各自滚动，点数移动固定在右栏底；页面不滚 */
+.rgrid.blood[data-scroll]{display:flex;gap:12px;max-height:440px;overflow:hidden}
+.rgrid.blood[data-scroll]>.rcol{flex:1 1 0;min-width:0;min-height:0}
+.rgrid.blood[data-scroll]>.rcol:first-child{overflow-y:auto}
+.rgrid.blood[data-scroll]>.rcol:last-child>[data-result=steps]{flex:1 1 auto;min-height:0;overflow-y:auto}
+.rgrid.blood[data-scroll]>.rcol:last-child>.rcard:last-child{flex:none}
+/* G-4：逐笔表不横向滚动（行名过长省略号）、行距收紧，滚动区多露两行 */
+.rgrid.blood[data-scroll]>.rcol:last-child>[data-result=steps]{overflow-x:hidden}
+.rgrid.blood[data-scroll] .rt.steps td:first-child{max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.rgrid.blood[data-scroll] .rt th,.rgrid.blood[data-scroll] .rt td{padding:3px 5px}
+/* TASK-096 ▢-12 A（DEC-314）：英文人名比中文长，血流逐笔表表头（四家名字）允许折行、行名列收窄，第四列不被裁掉；只限 :lang(en)，其他语言几何不变 */
+:lang(en) .rgrid.blood[data-scroll] .rt.steps th{white-space:normal}
+:lang(en) .rgrid.blood[data-scroll] .rt.steps td:first-child{max-width:96px}
+/* 准备屏玩法卡（§1.2）：在规则卡上方（只在有玩法的主场出现，其余三个主场准备屏不变） */
+.prep:has(>[data-prep="variant"])>[data-prep="variant"]{grid-column:1;grid-row:2}
+.prep:has(>[data-prep="variant"])>[data-prep="rules"]{grid-row:3}
+.prep:has(>[data-prep="variant"])>[data-prep="difficulty"]{grid-row:4}
+.prep:has(>[data-prep="variant"])>[data-prep="opponents"]{grid-row:2/4}
+.prep:has(>[data-prep="variant"])>[data-prep="seat"]{grid-row:4}
