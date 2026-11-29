@@ -25,7 +25,8 @@ if (root) {
 }
 
 // SW 注册放在 load 之后：首次访问时预缓存的下载不与首屏争带宽；失败（不支持 / 非安全上下文）不影响游戏
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// TASK-107：离线包（file:// 打开，__OFFLINE__ 由 vite.offline.config.mjs 定义为 true）不注册——file:// 不支持 SW，产物里也没有 sw.js
+if (import.meta.env.PROD && !__OFFLINE__ && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => undefined);
   });

@@ -33,6 +33,13 @@ declare module 'node:buffer' {
 
 // 构建时注入的提交短号（vite.config.mjs define，TASK-043 ▢-8）；vitest / tsc 下未定义，使用处以 typeof 判断
 declare const __BUILD_ID__: string | undefined;
+// 构建目标（TASK-107）：网页构建 false、离线包构建 true（两个 vite 配置各自 define）；只在 main.ts 的 PROD 分支里读，vitest / tsc 下不求值
+declare const __OFFLINE__: boolean;
+// Vite 内联 Worker（TASK-107：只有 workerTransport.offline.ts 这样导入）：默认导出为构造器，Worker 脚本以字符串内联进主包、经 Blob URL 创建
+declare module '*?worker&inline' {
+  const InlineWorker: new (options?: { name?: string }) => Worker;
+  export default InlineWorker;
+}
 
 // Vite 注入的 import.meta.env 的最小声明（TASK-044：只用 PROD 判断是否注册 SW；不引入 vite/client 类型，理由同上）
 // TASK-045：import.meta.glob 的最小声明（portraits.ts 只用 eager + ?url + default 这一种形态）

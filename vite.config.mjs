@@ -4,6 +4,7 @@
 //   ★ alias 按导入说明符匹配：全仓库只有 tableSet.ts 这样写（scripts/web-bundle-report.mjs 按特征常量核对两个包确无 b1/b2）。
 // TASK-046 §1.3：buildIdHtmlPlugin 把 index.html 静态启动画面里的 __BUILD_ID__ 换成同一个构建号（dev 与 build 都生效）。
 // TASK-044 §1.3：swPlugin 在构建末尾按 dist-web 实际文件生成 sw.js（模板 src/sw/sw.template.js；不引入 workbox 等依赖，DEC-150 ▢-1）。
+// TASK-107 §1.1：离线构建 vite.offline.config.mjs 复用这里的 buildId / buildIdHtmlPlugin / TABLES_ALIAS（具名导出）；网页构建 __OFFLINE__ 恒 false（死代码消除后产物逐字节不变）。
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -14,7 +15,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = 'dist-web';
 const SW_FILE = 'sw.js';
 
-function buildId() {
+export function buildId() {
   try {
     return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
   } catch {
@@ -61,20 +62,23 @@ function swPlugin(id) {
 }
 
 /** index.html 里的构建号占位（Boot 底部"engine build …"）；define 不作用于 HTML，故单独替换 */
-function buildIdHtmlPlugin(id) {
+export function buildIdHtmlPlugin(id) {
   return {
     name: 'majiang-build-id-html',
     transformIndexHtml: (html) => html.replaceAll('__BUILD_ID__', id),
   };
 }
 
+/** 浏览器版 AI 表登记（TASK-044 §1.5；网页与离线构建共用） */
+export const TABLES_ALIAS = { find: /^\.\/tables\/index\.js$/, replacement: path.join(ROOT, 'src/ai/tables/index.browser.ts') };
+
 const id = buildId();
 
 export default {
   base: './',
-  define: { __BUILD_ID__: JSON.stringify(id) },
+  define: { __BUILD_ID__: JSON.stringify(id), __OFFLINE__: 'false' },
   resolve: {
-    alias: [{ find: /^\.\/tables\/index\.js$/, replacement: path.join(ROOT, 'src/ai/tables/index.browser.ts') }],
+    alias: [TABLES_ALIAS],
   },
   plugins: [buildIdHtmlPlugin(id), swPlugin(id)],
   build: {

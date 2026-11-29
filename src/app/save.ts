@@ -43,7 +43,7 @@ import { isLocale, text } from '../shell/text/index.js';
 import type { Locale } from '../shell/text/index.js';
 import { zhHans } from '../shell/text/zh-Hans.js';
 import type { RuleId } from '../ruleset/registry.js';
-import { loadPortraits, parsePortraitsJson, PORTRAIT_KEY, portraitsJson, writePortraits } from './portraitStore.js';
+import { isEmptySet, isPortraitSet, loadPortraits, parsePortraitsJson, PORTRAIT_KEY, portraitsJson } from './portraitStore.js';
 import type { PortraitSet } from './portraitStore.js';
 
 /** 存档格式版本（命名以免裸字面量）；v1 → v2 由 migrate 补缺省 pacing（TASK-043）；v1/v2 → v3 补摘要 ruleId（TASK-055）；
@@ -135,14 +135,19 @@ export interface SaveData {
   readonly people: PeopleEdits;
 }
 
-/** 最小异步 KV（生产 IndexedDB，测试内存）；任何方法都可能拒绝或同步抛错 */
+/** batch 的一步（TASK-106 §1.1） */
+export type KvOp = { readonly t: 'put'; readonly key: string; readonly value: unknown } | { readonly t: 'delete'; readonly key: string };
+
+/** 最小异步 KV（生产 IndexedDB，测试内存）；任何方法都可能拒绝或同步抛错。
+ *  batch：全部操作在一个事务里，全成或全不生效（TASK-106，外部评审 5 #1：存档导入 / 删除的两个键） */
 export interface KvStore {
   get(key: string): Promise<unknown>;
   put(key: string, value: unknown): Promise<void>;
   delete(key: string): Promise<void>;
+  batch(ops: readonly KvOp[]): Promise<void>;
 }
 
-/** 测试用内存 KV：put/get 都做结构化克隆（与 IndexedDB 同语义：存进去的是拷贝） */
+/** 测试用内存 KV：put/get 都做结构化克隆（与 IndexedDB 同语义：存进去的是拷贝）；batch 先在副本上应用全部操作，全部成功才替换 */
 export function memoryKv(): KvStore & { readonly data: Map<string, unknown> } {
   const data = new Map<string, unknown>();
   return {
@@ -150,6 +155,15 @@ export function memoryKv(): KvStore & { readonly data: Map<string, unknown> } {
     get: async (k) => (data.has(k) ? structuredClone(data.get(k)) : undefined),
     put: async (k, v) => void data.set(k, structuredClone(v)),
     delete: async (k) => void data.delete(k),
+    batch: async (ops) => {
+      const next = new Map(data);
+      for (const op of ops) {
+        if (op.t === 'put') next.set(op.key, structuredClone(op.value));
+        else next.delete(op.key);
+      }
+      data.clear();
+      for (const [k, v] of next) data.set(k, v);
+    },
   };
 }
 
@@ -306,20 +320,18 @@ export async function writeSave(kv: KvStore, s: SaveData): Promise<boolean> {
   }
 }
 
-async function deleteKey(kv: KvStore, k: string): Promise<boolean> {
+async function batchOk(kv: KvStore, ops: readonly KvOp[]): Promise<boolean> {
   try {
-    await kv.delete(k);
+    await kv.batch(ops);
     return true;
   } catch {
     return false;
   }
 }
 
-/** 删除存档：current 与 portraits 两个键都删（TASK-100 G6）；任一失败返回 false */
+/** 删除存档：current 与 portraits 两个键在一个事务里删（TASK-100 G6；TASK-106 ☑-2）；失败返回 false、两键都不动 */
 export async function clearSave(kv: KvStore): Promise<boolean> {
-  const a = await deleteKey(kv, SAVE_KEY);
-  const b = await deleteKey(kv, PORTRAIT_KEY);
-  return a && b;
+  return batchOk(kv, [{ t: 'delete', key: SAVE_KEY }, { t: 'delete', key: PORTRAIT_KEY }]);
 }
 
 /** 导出文本按键名排序，对同一存档逐字节稳定（canonical.ts，与继续对局的重建校验同一口径）；v8 起另带 portraits（base64，键总在，TASK-100） */
@@ -336,7 +348,7 @@ function importedPortraits(raw: Record<string, unknown>): PortraitSet | null {
   return parsePortraitsJson(raw.portraits);
 }
 
-/** 文本 → 校验 → 迁移 → 写入 current → 写入 portraits；校验失败时 KV 两个键都不动 */
+/** 文本 → 校验 → 迁移 → current 与 portraits 一个事务写入（空图表 ⇒ 删 portraits 键）；校验或写入失败时 KV 两个键都不动（TASK-106） */
 export async function importSave(kv: KvStore, body: string): Promise<ImportResult> {
   let raw: unknown;
   try {
@@ -348,7 +360,8 @@ export async function importSave(kv: KvStore, body: string): Promise<ImportResul
   const save = migrate(raw);
   const portraits = save === null ? null : importedPortraits(raw as Record<string, unknown>);
   if (save === null || portraits === null) return { ok: false, reason: text().save.badFields };
-  if (!(await writeSave(kv, save)) || !(await writePortraits(kv, portraits))) return { ok: false, reason: text().save.writeFailed };
+  const portraitOp: KvOp = isEmptySet(portraits) ? { t: 'delete', key: PORTRAIT_KEY } : { t: 'put', key: PORTRAIT_KEY, value: portraits };
+  if (!isPortraitSet(portraits) || !(await batchOk(kv, [{ t: 'put', key: SAVE_KEY, value: save }, portraitOp]))) return { ok: false, reason: text().save.writeFailed };
   return { ok: true, save, portraits };
 }
 

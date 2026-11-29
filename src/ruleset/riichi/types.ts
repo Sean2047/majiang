@@ -26,7 +26,7 @@ export const DEFAULT_RULE_CONFIG: RuleConfig = {
   returnPoints: 30000,
   uma: [20, 10, -10, -20],
   multiRon: 'headBump',
-  kokushiChankanOnAnkan: true,
+  kokushiChankanOnAnkan: false, // TASK-106（DEC-351）：窗口未实现（TD-A71），如实关闭；原 true（DEC-048）
   kanDoraTiming: 'afterDiscard',
   abortiveDraws: ['kyuushuKyuuhai', 'sanchahou'],
 };

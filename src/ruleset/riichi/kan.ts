@@ -104,8 +104,7 @@ export function canAnkanAfterRiichi(
 
 // 加杠触发的 Chankan 响应窗口座位（chankanPendingSeats）：同 Respond 窗口的固定集合填法（DEC-031），已下沉，见文件头再导出。
 
-// [RS-K4][TASK-007] 国士无双是否可抢暗杠——MVP 默认 true（`DEC-048`；EMA2016 §3.3.7
-// "A concealed kong cannot be robbed, except to win on Thirteen Orphans"）现由
-// `RuleConfig.kokushiChankanOnAnkan` 承载（`DEFAULT_RULE_CONFIG`，`TD-A12` 已关闭），
-// 本文件不再单独导出占位常量。暗杠本身仍不开 Chankan 窗口——该例外分支的窗口开启逻辑
-// 是独立于本次字段补全的新增分支，继续留待独立立项（避免"看起来支持但从不生效"的死代码）。
+// [RS-K4][TASK-007] 国士无双是否可抢暗杠——由 `RuleConfig.kokushiChankanOnAnkan` 承载
+// （`DEFAULT_RULE_CONFIG`，`TD-A12` 已关闭；EMA2016 §3.3.7 "A concealed kong cannot be robbed,
+// except to win on Thirteen Orphans"）。默认关闭（`TASK-106`，`DEC-351`；原默认 true，`DEC-048`）；
+// 开启时窗口未实现（`TD-A71`）：暗杠本身不开 Chankan 窗口，引擎不读该字段。

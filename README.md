@@ -4,6 +4,8 @@ An offline, single-player mahjong game that runs in the browser. You play agains
 
 **在线试玩：** <https://sean2047.github.io/majiang/>
 
+**无法访问境外网站？** 下载[离线版](#离线版)：解压后双击 `index.html` 即可在电脑浏览器里玩，全程不联网。
+
 ## 这是什么
 
 离线单机麻将（网页，TypeScript）。你与三名电脑对手对局，四套规则：
@@ -14,6 +16,21 @@ An offline, single-player mahjong game that runs in the browser. You play agains
 - **四川麻将**：血战到底、血流成河
 
 界面可在简体中文、繁體中文、日本語、English 之间切换。可安装为应用（PWA），首次打开后断网也能玩。
+
+## 离线版
+
+给不方便打开上面网址的玩家（例如无法访问境外网站、不使用 Google 服务）：一个压缩包，解压后用电脑浏览器打开，运行时不访问任何网站。
+
+1. **下载**：在本仓库的 [Releases](https://github.com/Sean2047/majiang/releases) 页下载 `majiang-offline-v<版本>.zip` 与同名的 `.zip.sha256`（也可能由他人转发，请照第 2 步校验）。
+2. **校验（可选）**：Windows 在压缩包所在文件夹打开"命令提示符"运行 `certutil -hashfile majiang-offline-v<版本>.zip SHA256`，macOS / Linux 运行 `shasum -a 256 majiang-offline-v<版本>.zip`；算出的值与 `.sha256` 文件里的一致即完整、未被改动。
+3. **解压**到任意文件夹（不要在压缩软件里直接打开），进入 `majiang-offline-v<版本>` 文件夹。
+4. **双击 `index.html`**。推荐 Edge、360 浏览器、QQ 浏览器、Firefox；Chrome 等其他电脑浏览器亦可。
+
+**存档**保存在当前浏览器里（不在文件夹里）：关掉浏览器再打开 `index.html` 可"继续对局"；换浏览器或换电脑请用"设置 › 存档 › 导出存档 / 导入存档"；用 Firefox 时不要挪动或改名文件夹（否则读不到原来的存档）；清除浏览器的网站数据会删掉存档。
+
+**设备：** Windows 电脑已实测；macOS / Linux 电脑按同一方式应可使用；安卓手机不保证；iPhone / iPad 不支持。压缩包里的 `README.txt` 是同样内容的中文说明。
+
+**自行构建离线版**：检出本仓库里该版本的提交（`package.json` 的 `version` 与压缩包名里的版本相同），运行 `npm ci && npm run build:offline`，产物在 `dist-offline/`，与压缩包里除 `LICENSE`、`THIRD_PARTY.md`、`README.txt` 以外的文件逐字节相同。离线版的构建号固定为版本号（启动画面与"设置 › 关于 › 引擎构建"显示 `v<版本>`），与提交号无关；在线版显示的仍是提交号。
 
 ## 安全与隐私
 
@@ -29,11 +46,12 @@ An offline, single-player mahjong game that runs in the browser. You play agains
 npm ci            # 安装构建工具（vite、typescript；只在构建时使用）
 npm run dev       # 开发服务器（浏览器打开终端里显示的地址）
 npm run build     # 生产构建，产物在 dist-web/
+npm run build:offline # 离线版构建，产物在 dist-offline/（双击 index.html 即可运行，见上文"离线版"）
 npm run preview   # 在本机预览 dist-web/（Service Worker 只在生产构建里注册）
 npm run typecheck # 类型检查
 ```
 
-`dist-web/` 可原样放到任意支持 https 的静态托管（含子路径，如 GitHub Pages 的项目页），不需要服务器配置。直接双击 `dist-web/index.html`（`file://`）不能运行，请用 `npm run preview` 或任一本地静态服务器。
+`dist-web/` 可原样放到任意支持 https 的静态托管（含子路径，如 GitHub Pages 的项目页），不需要服务器配置。直接双击 `dist-web/index.html`（`file://`）不能运行，请用 `npm run preview` 或任一本地静态服务器；要双击运行请用 `dist-offline/`。
 
 ## 目录
 

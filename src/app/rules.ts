@@ -1,6 +1,6 @@
 // app/rules.ts —— 规则摘要的显示格式化（TASK-046 §1.6）：准备屏"规则"区块六行 + VenueSelect 的规则行
 //
-// 单一来源：值从 RuleConfig 取（同 session.ts ruleLabel 的做法），不抄 mockup——node4 的"国士抢暗杠 否"已被 DEC-048 取代。
+// 单一来源：值从 RuleConfig 取（同 session.ts ruleLabel 的做法），不抄 mockup——node4 的"国士抢暗杠 否"曾被 DEC-048 取代，TASK-106（DEC-351）起默认又为否。
 // 只做字符串格式化，不判断规则。未知枚举值显示原值（不抛错）。
 // TASK-059 §1.7：港式摘要六行与脚注（取值从 MacauRuleConfig 格式化）、中央框规则小字；rulesFor 按会话规则集分派（立直六行逐字不变）。
 // TASK-068 §1.6：台式摘要六行与脚注（取值从 TaiwanRuleConfig 格式化）、中央框规则小字与局结果脚注；rulesFor 按 SessionRuleId 穷举（F1）。
