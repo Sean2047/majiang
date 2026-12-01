@@ -19,11 +19,11 @@ import type { PortraitKind } from './portraitStore.js';
 
 // ── 纯函数 ──
 
-/** 取景框 CSS 宽度：宽屏 200、窄屏（视口宽 ≤ 720，同 style.css 的断点）160 */
+/** 取景框 CSS 宽度：宽屏 200、窄屏（视口宽 ≤ 720，同 style.css 的断点）160；手机横屏（compact，TASK-109：视口高约 400，200 × 400 的框放不下）同窄屏 */
 export const FRAME_WIDE = 200;
 export const FRAME_NARROW = 160;
 export const NARROW_MAX = 720;
-export const frameWidthOf = (viewportWidth: number): number => (viewportWidth <= NARROW_MAX ? FRAME_NARROW : FRAME_WIDE);
+export const frameWidthOf = (viewportWidth: number, compact = false): number => (compact || viewportWidth <= NARROW_MAX ? FRAME_NARROW : FRAME_WIDE);
 
 export interface Framing {
   readonly kind: PortraitKind;

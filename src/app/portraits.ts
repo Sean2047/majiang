@@ -8,6 +8,7 @@
 import type { AiId } from './roster.js';
 import { nameOf, profileOf, surnameOf } from './roster.js';
 import type { AiProfile } from './roster.js';
+import { TEXT_LIMITS, widthOf } from './people.js';
 import { currentLocale } from '../shell/text/index.js';
 import type { Identities } from './identities.js';
 import type { Champion, SeatFace } from '../shell/render/index.js';
@@ -30,10 +31,16 @@ const pick = (id: AiId, kind: PortraitKind): string | null => replaced[id]?.[kin
 export const avatarOf = (id: AiId): string | null => pick(id, 'avatar');
 export const fullOf = (id: AiId): string | null => pick(id, 'full');
 
-/** 有身份座位的名字与头像（对局 facesOf、观战 / 牌谱 watchFaces 共用）；英文界面另给名牌上的姓（TASK-098 §1.4，☑-2：只有桌面名牌显示姓；繁 / 简 / 日不给 plate） */
+/** 手机横屏牌桌名牌的姓名上限（半角单位，同 people.ts widthOf）：超过则名牌只显示姓（TASK-109，开发者 2026-11-30）。取姓的上限——姓不超过它，名牌恒放得下 */
+export const PHONE_PLATE_UNITS = TEXT_LIMITS.surname;
+
+/** 有身份座位的名字与头像（对局 facesOf、观战 / 牌谱 watchFaces 共用）；英文界面另给名牌上的姓（TASK-098 §1.4，☑-2：只有桌面名牌显示姓；繁 / 简 / 日不给 plate）。
+ *  TASK-109（开发者 2026-11-30，只限手机牌桌）：繁 / 简 / 日姓名超过 PHONE_PLATE_UNITS 半角单位时另给 phonePlate ＝ 姓；电脑版面不读它（DEC-328 不变） */
 export function personFace(p: AiProfile): SeatFace {
   const avatar = avatarOf(p.id);
-  return currentLocale() === 'en' ? { name: nameOf(p), plate: surnameOf(p), avatar } : { name: nameOf(p), avatar };
+  if (currentLocale() === 'en') return { name: nameOf(p), plate: surnameOf(p), avatar };
+  const name = nameOf(p);
+  return widthOf(name) > PHONE_PLATE_UNITS ? { name, phonePlate: surnameOf(p), avatar } : { name, avatar };
 }
 
 /**

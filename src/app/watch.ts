@@ -7,7 +7,7 @@
 // 自 game.ts 搬出（TASK-050，game.ts 已近 500 行）；观战屏逻辑逐字不变，只换了 facesOf → watchFaces（四项身份时结果相同）与称呼参数。
 // TASK-059：桌面样式、终局副标题与统计按牌谱的规则集（tableStyle.ts）；无人在场，不出过水提示。
 // TASK-075：川式牌桌附加数据（watch 场合：局前行写"换三张中…"）与 'blood' 局结果数据，称呼用名字。
-import { layoutTable, drawnTileOf, eventLineOf, roundResultView, matchResultView, paintTable, SUPPORTED_SEAT_COUNT, windCall } from '../shell/render/index.js';
+import { viewportMode, riverRowCountsOf, layoutTable, drawnTileOf, eventLineOf, roundResultView, matchResultView, paintTable, SUPPORTED_SEAT_COUNT, windCall } from '../shell/render/index.js';
 import type { AssistCell, Overlay, ResultButtonId, SeatFaces, SpectatorModel, TableLayout } from '../shell/render/index.js';
 import type { TableView } from '../shell/model/index.js';
 import { shantenCells } from './spectate.js';
@@ -53,6 +53,8 @@ interface Board {
   readonly faces: SeatFaces;
   readonly layout: TableLayout;
   readonly record: MatchRecord;
+  /** 手机横屏版面（TASK-109）：与 layout 的牌河每行张数同一次判定 */
+  readonly phone: boolean;
 }
 
 function boardOf(st: SpectateState, record: MatchRecord): Board {
@@ -60,7 +62,8 @@ function boardOf(st: SpectateState, record: MatchRecord): Board {
   const faces = watchFaces(record, out.table);
   const rule = sessionRuleOf(record);
   const extras = tableExtrasOf(rule, out.table, roundEvents, (seat) => faces[seat]?.name ?? '', 'watch'); // 川式附加数据（TASK-075）；其余 undefined
-  return { st, faces, layout: layoutTable(out.table, drawnTileOf(out.table, out.events), lastDiscard, faces, tableStyleOf(rule), extras), record };
+  const mode = viewportMode(); // 手机横屏宽舞台（TASK-109）
+  return { st, faces, layout: layoutTable(out.table, drawnTileOf(out.table, out.events), lastDiscard, faces, tableStyleOf(rule), extras, riverRowCountsOf(mode)), record, phone: mode === 'phone' };
 }
 
 /** 终局视图（不出四项统计：那是 viewer 座位的数）；第 1 名为 AI 时带立绘（TASK-052） */
@@ -96,6 +99,7 @@ function paintBoard(root: HTMLElement, b: Board, seed: number, overlay: Overlay 
     notice: null,
     assist: [],
     spectator,
+    phone: b.phone,
   });
 }
 

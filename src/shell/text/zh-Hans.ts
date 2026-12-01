@@ -631,6 +631,8 @@ export const zhHans = {
     auto: '自动',
     help: '帮助',
     leave: '退出',
+    fullscreen: '全屏',
+    exitFullscreen: '退出全屏',
     speeds: { skip: '跳过演出', fast: '快速', normal: '正常' },
     stepBack: '‹ 上一步',
     resume: '继续',
@@ -715,7 +717,7 @@ export const zhHans = {
     exportRecord: '导出牌谱',
   },
   /** 页面标题（document.title，app/game.ts 随界面语言设定；TASK-094 §1.4） */
-  page: { title: '麻将' },
+  page: { title: '麻将', rotate: '请把手机横过来' },
   /** 牌的角标（shell/render/paint.ts 填进 data-badge，style.css 以 content: attr(data-badge) 显示；TASK-094 §1.5）：换来的新牌、点和的那张 */
   badges: { fresh: '新', called: '点' },
   // ── 新增分组接在此行之前 ──

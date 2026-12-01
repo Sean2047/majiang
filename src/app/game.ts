@@ -37,6 +37,8 @@ import {
   paintTable,
   assistCells,
   playerName,
+  viewportMode,
+  riverRowCountsOf,
 } from '../shell/render/index.js';
 import { currentLocale, setLocale, text } from '../shell/text/index.js';
 import type { Locale } from '../shell/text/index.js';
@@ -158,8 +160,10 @@ function modelOf(flow: Flow, m: MatchFlow, toggles: AssistToggles): ScreenModel 
   const faces = facesOf(m.state.record);
   const style = tableStyleOf(m.ruleId);
   const extras = tableExtrasOf(m.ruleId, table, m.state.roundEvents, nameOfSeat(faces), 'match'); // 川式附加数据（TASK-075）；其余 undefined
+  const mode = viewportMode(); // 手机横屏宽舞台（TASK-109）：牌河每行张数与舞台同一判定
   return {
-    layout: layoutTable(table, drawnTileOf(table, events), m.state.lastDiscard, faces, style, extras),
+    layout: layoutTable(table, drawnTileOf(table, events), m.state.lastDiscard, faces, style, extras, riverRowCountsOf(mode)),
+    phone: mode === 'phone',
     // 托管开着或宿主请求在途：手牌照常显示但不可点
     controls:
       p.t === 'humanDecision' && !m.state.auto && !m.state.autoPending ? controlsOf(p.legalActions, m.state.selection, style.omitSlots, style.redFives, table.view.ownHand) : null,
@@ -480,7 +484,7 @@ function cropModelOf(c: AppCtx, st: SwapState, p: AiProfile): CropModel | null {
     });
   };
   const onCancel = (): void => (closeCrop(c, cr), (c.swap = base), c.redraw());
-  return { name: nameOf(p), state: cr, frame: frameWidthOf(window.innerWidth), onCancel, onNext: () => toStep('avatar'), onBack: () => toStep('full'), onConfirm };
+  return { name: nameOf(p), state: cr, frame: frameWidthOf(window.innerWidth, viewportMode() === 'phone'), onCancel, onNext: () => toStep('avatar'), onBack: () => toStep('full'), onConfirm };
 }
 
 /** 恢复默认（TASK-103 §1.5，F7）：不可写 ⇒ false、什么都不动；有换上的图 ⇒ 先写 KV（整份去掉该人，经写入队列、轮到时按当时的 Gallery 算，W1；等待；失败 ⇒ false、什么都不动）、成功才换 Gallery；
@@ -681,8 +685,26 @@ function applyLocale(l: Locale): void {
   document.title = text().page.title;
 }
 
+/** 版面模式（TASK-109 §1.1）：写到 <html data-layout>（style.css 按它分手机横屏 / 竖屏提示，判定条件只在 viewport.ts）；
+ *  竖屏提示层常驻 body、文字随界面语言，显示与否全由样式决定——底下的屏照常绘制但不显示，转回横屏即原样出现（不打断对局） */
+function applyLayoutMode(): void {
+  const root = document.documentElement;
+  const mode = viewportMode();
+  if (root.dataset.layout !== mode) root.dataset.layout = mode;
+  let hint = document.getElementById('rotate-hint');
+  if (hint === null) {
+    hint = document.createElement('div');
+    hint.id = 'rotate-hint';
+    hint.setAttribute('aria-live', 'polite');
+    document.body.appendChild(hint);
+  }
+  const words = text().page.rotate;
+  if (hint.textContent !== words) hint.textContent = words;
+}
+
 function drawScreen(c: AppCtx): void {
   applyLocale(c.settings.locale);
+  applyLayoutMode();
   setPeopleEdits(c.sink.current().people); // 人物文字修改表（TASK-098）：读档、导入、删除存档、确认修改后都在下一次绘制生效
   setPortraitUrls(c.gallery.urls); // 换上的图（TASK-100）：同上
   if (c.flow.match !== null || c.flow.spectating !== null) c.saveNotice = null;
@@ -831,6 +853,7 @@ export async function startApp(root: HTMLElement, seedParam: string | null, auto
   const flow = appFlow(boot, seedParam, deps, () => ctx);
   const ctx = appCtx(boot, flow);
   window.addEventListener('resize', draw);
+  document.addEventListener('fullscreenchange', draw); // "全屏 / 退出全屏"按钮文字（TASK-109 3b）
   window.addEventListener('click', () => player.unlock(), true); // 每次点击：首次建 AudioContext 并载入语音包，之后若被挂起再 resume（EV-6.6）
   draw();
   if (autoStart) flow.start(); // ?start=1：跳过主界面与准备屏直接开局，用已存难度（复现一局 / 浏览器冒烟用；不经开新局确认）

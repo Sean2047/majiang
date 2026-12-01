@@ -6,6 +6,10 @@ import type { MahjongPlayerView } from '../model/index.js';
 
 export type RenderInput = MahjongPlayerView;
 
+export { DESKTOP_RIVER_ROW_COUNTS, PHONE_RIVER_ROW_COUNTS, PHONE_RIVER_ROWS } from './layout.js';
+export type { RiverRowCounts } from './layout.js';
+export { viewportMode, riverRowCountsOf, PHONE_LANDSCAPE_QUERY, PHONE_PORTRAIT_QUERY } from './viewport.js';
+export type { ViewportMode } from './viewport.js';
 export { AVATAR_END_OF, layoutTable, roundNameOf, drawnTileOf, lastDiscardOf, SUPPORTED_SEAT_COUNT, RIVER_ROW_SIZE, RIVER_ROWS, RIVER_CAPACITY } from './layout.js';
 export type { SeatPlate } from './layout.js';
 export type { Address, SeatFace, SeatFaces } from './relations.js';
@@ -23,7 +27,7 @@ export { pointsText } from './resultView.js';
 export { relationOf, playerName, windCall, RELATIONS } from './relations.js';
 export { yakuName, TAIWAN_YAKU_NAMES, SICHUAN_YAKU_NAMES } from './yakuNames.js';
 export { gradeOf, yakumanLabel } from './grade.js';
-export { paintTable, STAGE_W, STAGE_H } from './paint.js';
+export { paintTable, STAGE_W, STAGE_H, PHONE_STAGE_W, PHONE_STAGE_H } from './paint.js';
 export { avatarNode } from './dom.js';
 export { TILE_ART_NOTE, PORTRAIT_NOTE, VOICE_NOTE } from './credits.js';
 export { assistCells } from './assist.js';

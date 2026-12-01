@@ -156,10 +156,12 @@ function drawCard(rows: NonNullable<BloodView['draw']>, head = text().paintResul
 }
 
 /** 'blood' 写法（川式）：左栏和牌块（按发生顺序）与流局，右栏逐笔表与点数移动。
- *  drawHead 给出（血流，TASK-085 §1.5 ⑦）：区块标题按它，栅格带 data-scroll——左栏与逐笔表在卡内滚动，点数移动固定在右栏底 */
-function bloodBody(v: RoundResultView, b: BloodView): HTMLElement {
+ *  drawHead 给出（血流，TASK-085 §1.5 ⑦）：区块标题按它，栅格带 data-scroll——左栏与逐笔表在卡内滚动，点数移动固定在右栏底。
+ *  手机横屏版面（TASK-109，开发者 2026-11-30）：逐笔表并入左栏（和牌块之后），右栏只留点数移动——右栏在矮视口里放不下逐笔表 */
+function bloodBody(v: RoundResultView, b: BloodView, phone: boolean): HTMLElement {
   const grid = el('div', 'rgrid blood');
   if (b.drawHead !== undefined) grid.dataset.scroll = '1';
+  if (phone) grid.dataset.phone = '1';
   const left = el('div', 'rcol');
   b.wins.forEach((w) =>
     w.winners.forEach((x) => {
@@ -170,13 +172,15 @@ function bloodBody(v: RoundResultView, b: BloodView): HTMLElement {
   );
   if (b.draw !== null) left.appendChild(drawCard(b.draw, b.drawHead));
   const right = el('div', 'rcol');
-  right.append(stepsCard(b), pointsCard(v.points, v.balanced, v.footnote));
+  if (phone) left.appendChild(stepsCard(b));
+  else right.appendChild(stepsCard(b));
+  right.appendChild(pointsCard(v.points, v.balanced, v.footnote));
   grid.append(left, right);
   return grid;
 }
 
-function roundBody(v: RoundResultView): HTMLElement {
-  if (v.blood !== undefined) return bloodBody(v, v.blood);
+function roundBody(v: RoundResultView, phone: boolean): HTMLElement {
+  if (v.blood !== undefined) return bloodBody(v, v.blood, phone);
   const grid = el('div', 'rgrid');
   const left = el('div', 'rcol');
   v.winners.forEach((w) => left.appendChild(winnerCard(w)));
@@ -226,7 +230,8 @@ function championNode(c: Champion, onFail: () => void): HTMLElement {
   return col;
 }
 
-export function overlayNode(o: Overlay): HTMLElement {
+/** phone：手机横屏版面（TASK-109）——只改川式局结果的栏位分配，电脑版面不传、结构不变 */
+export function overlayNode(o: Overlay, phone = false): HTMLElement {
   const champion = o.t === 'match' ? (o.view.champion ?? null) : null;
   const box = el('div', `overlay ${o.t}`);
   if (champion !== null) box.dataset.champion = champion.name; // 样式两栏、冒烟定位（类名不变）
@@ -236,7 +241,7 @@ export function overlayNode(o: Overlay): HTMLElement {
   head.appendChild(el('h2', '', o.view.title));
   if (o.t === 'round') head.appendChild(el('span', 'badge', o.view.subtitle));
   main.appendChild(head);
-  main.appendChild(o.t === 'round' ? roundBody(o.view) : matchBody(o.view));
+  main.appendChild(o.t === 'round' ? roundBody(o.view, phone) : matchBody(o.view));
   const foot = el('div', 'rfoot');
   o.view.buttons.forEach((b) => foot.appendChild(buttonNode(b, o.onButton)));
   main.appendChild(foot);

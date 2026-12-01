@@ -45,6 +45,8 @@ export interface SeatFace {
   readonly name: string;
   /** 桌面名牌上的名字（TASK-098 §1.4：英文界面为姓，app 给出）；缺省 ＝ name。其余位置（局结果 / 终局表、逐笔行、观战格标签）一律取 name */
   readonly plate?: string;
+  /** 手机横屏牌桌名牌上的名字（TASK-109：繁 / 简 / 日姓名过长时为姓，app 给出）；缺省 ＝ plate ?? name。电脑版面不读 */
+  readonly phonePlate?: string;
   readonly avatar: string | null;
 }
 export type SeatFaces = readonly SeatFace[];

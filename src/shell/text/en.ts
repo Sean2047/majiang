@@ -778,6 +778,8 @@ export const en = {
     auto: 'Auto',
     help: 'Help',
     leave: 'Leave',
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Exit full screen',
     speeds: { skip: 'Skip', fast: 'Fast', normal: 'Normal' },
     stepBack: '‹ Back',
     resume: 'Continue',
@@ -861,7 +863,7 @@ export const en = {
     exportRecord: 'Export replay',
   },
   /** 页面标题（document.title，app/game.ts 随界面语言设定；TASK-094 §1.4） */
-  page: { title: 'Mahjong' },
+  page: { title: 'Mahjong', rotate: 'Please turn your phone sideways' },
   /** 牌的角标（shell/render/paint.ts 填进 data-badge，style.css 以 content: attr(data-badge) 显示；TASK-094 §1.5）：换来的新牌、点和的那张 */
   badges: { fresh: 'NEW', called: 'RON' },
   // ── 新增分组接在此行之前 ──

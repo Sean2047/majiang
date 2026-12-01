@@ -28,6 +28,13 @@ export const RIVER_ROW_SIZE = 6;
  */
 export const RIVER_ROWS = 4;
 export const RIVER_CAPACITY = RIVER_ROWS * RIVER_ROW_SIZE;
+/** 按方位改牌河行数（TASK-109）：给出行数的方位，容量（样式 riverRows × RIVER_ROW_SIZE）不变、每行张数 ＝ ceil(容量 / 行数)；
+ *  未给出的方位照电脑版面（riverRows 行 × RIVER_ROW_SIZE）。电脑版面不给（输出逐字不变）；
+ *  手机横屏版面上下两家 3 行（立直等 24 ⇒ 每行 8 张，开发者 DEC-360 ③；川式 30 ⇒ 每行 10 张） */
+export type RiverRowCounts = Readonly<Partial<Record<Position, number>>>;
+export const DESKTOP_RIVER_ROW_COUNTS: RiverRowCounts = {};
+export const PHONE_RIVER_ROWS = 3;
+export const PHONE_RIVER_ROW_COUNTS: RiverRowCounts = { top: PHONE_RIVER_ROWS, bottom: PHONE_RIVER_ROWS };
 /** 一个副露从手牌净拿走的张数（杠亦然：杠后补岭上牌，净减同样为此值） */
 const MELD_HAND_TILES = 3;
 
@@ -159,6 +166,8 @@ export interface SeatLayout {
 /** 名牌：名字一行，"方位 · 风 · 庄 · 点数"一行（自家与有头像的座位无方位词）；有头像时名牌挂在头像下方，头像在手牌的右手端（TASK-053 §1.3，AVATAR_END_OF；DEC-175） */
 export interface SeatPlate {
   readonly name: string;
+  /** 手机横屏牌桌名牌用的短名（TASK-109：SeatFace.phonePlate；只在给出时出现，电脑版面不读） */
+  readonly short?: string;
   readonly avatar: string | null;
   readonly detail: string;
 }
@@ -213,7 +222,7 @@ function plateOf(faces: SeatFaces | undefined, seat: Seat, rel: number, wind: st
   // 有头像的座位：名牌挂在头像下方，方位从位置即可看出，不写方位词（DEC-175）；无头像（旧牌谱 / 人类座位）照旧
   const where = seatLabel(rel === 0 || f.avatar !== null ? '' : relationWords()[rel]!, wind, dealer, dealerMark).replace(/^ · /, '');
   const points = score.toLocaleString('en-US');
-  return { name: f.plate ?? f.name, avatar: f.avatar, detail: where === '' ? points : `${where} · ${points}` };
+  return { name: f.plate ?? f.name, ...(f.phonePlate === undefined ? {} : { short: f.phonePlate }), avatar: f.avatar, detail: where === '' ? points : `${where} · ${points}` };
 }
 
 function layoutHand(view: MahjongPlayerView, drawn: TileId | null, red: boolean, extras?: TableExtras): HandLayout {
@@ -272,18 +281,20 @@ export function lastDiscardOf(events: readonly GameEvent[], prev: DiscardRef | n
   return prev;
 }
 
-/** @param rowCount 牌河行数（样式 riverRows；缺省 RIVER_ROWS） */
-function layoutRiver(view: MahjongPlayerView, seat: Seat, latest: DiscardRef | null, red: boolean, rowCount: number = RIVER_ROWS): RiverLayout {
-  const capacity = rowCount * RIVER_ROW_SIZE;
+/** @param baseRows 电脑版面的牌河行数（样式 riverRows；缺省 RIVER_ROWS）；@param rows 改后的行数（TASK-109：按方位；缺省 ＝ baseRows） */
+function layoutRiver(view: MahjongPlayerView, seat: Seat, latest: DiscardRef | null, red: boolean, baseRows: number = RIVER_ROWS, rows?: number): RiverLayout {
+  const rowCount = rows ?? baseRows;
+  const rowSize = rows === undefined ? RIVER_ROW_SIZE : Math.ceil((baseRows * RIVER_ROW_SIZE) / rows);
+  const capacity = rowCount * rowSize;
   const tiles = view.discards[seat].map((d, i) => ({
     face: faceOf(d.tile, red),
     called: d.calledBy !== null,
     riichi: d.isRiichiTile,
     latest: latest !== null && latest.seat === seat && latest.index === i,
   }));
-  const rows: DiscardTile[][] = Array.from({ length: rowCount }, (_, r) => tiles.slice(r * RIVER_ROW_SIZE, (r + 1) * RIVER_ROW_SIZE));
-  rows[rowCount - 1].push(...tiles.slice(capacity));
-  return { rows, rowSize: RIVER_ROW_SIZE, capacity, overflow: Math.max(0, tiles.length - capacity) };
+  const grid: DiscardTile[][] = Array.from({ length: rowCount }, (_, r) => tiles.slice(r * rowSize, (r + 1) * rowSize));
+  grid[rowCount - 1].push(...tiles.slice(capacity));
+  return { rows: grid, rowSize, capacity, overflow: Math.max(0, tiles.length - capacity) };
 }
 
 /** 局名：'wind' ＝ "東1局"（缺省）；'hand' ＝ "第 k 盘"（k ＝ roundIndex + 1，TASK-075 F4） */
@@ -317,6 +328,7 @@ function seatLayoutOf(
   faces: SeatFaces | undefined,
   style: TableStyle,
   extras: TableExtras | undefined,
+  rowCounts: RiverRowCounts,
 ): SeatLayout {
   const { view, match, handSize } = table;
   const seat = (view.seat + rel) % view.scores.length;
@@ -340,7 +352,7 @@ function seatLayoutOf(
     backCount: rel === 0 || shown !== null || ext.won !== undefined ? 0 : backCountOf(view, handSize, seat) + (extras?.extraBacks?.[seat] ?? 0),
     shown: rel === 0 ? null : shown,
     melds: view.melds[seat].map((m) => layoutMeld(m, style.redFives)),
-    river: layoutRiver(view, seat, latest, style.redFives, style.riverRows ?? RIVER_ROWS),
+    river: layoutRiver(view, seat, latest, style.redFives, style.riverRows ?? RIVER_ROWS, rowCounts[position]),
     flowers: style.flowers ? view.flowers[seat].map((t) => faceOf(flowerIdOf(t))) : null,
     ...ext,
     ...extraOf(rel, handSize - MELD_HAND_TILES * view.melds[seat].length, ext.won !== undefined ? null : (shown?.length ?? backCountOf(view, handSize, seat) + (extras?.extraBacks?.[seat] ?? 0))),
@@ -358,6 +370,7 @@ function extraOf(rel: number, base: number, count: number | null): { readonly ex
  *   （摸牌后 vs 鸣牌后）无法由 view 区分，故由调用方从事件流取（见 drawnTileOf）。不在 ownHand 内则忽略。
  * @param faces 按座位的名字与头像（TASK-045）；不传则 plate 恒 null（与本任务之前相同）
  * @param style 桌面样式（TASK-059）；不传 ＝ 立直版面
+ * @param rowCounts 按方位的牌河行数（TASK-109）；不传 ＝ 电脑版面（输出逐字不变）
  */
 export function layoutTable(
   table: TableView,
@@ -366,6 +379,7 @@ export function layoutTable(
   faces?: SeatFaces,
   style: TableStyle = DEFAULT_TABLE_STYLE,
   extras?: TableExtras,
+  rowCounts: RiverRowCounts = DESKTOP_RIVER_ROW_COUNTS,
 ): TableLayout {
   const { view, handSize } = table;
   const seatCount = view.scores.length;
@@ -373,7 +387,7 @@ export function layoutTable(
     throw new Error(`layoutTable: only ${SUPPORTED_SEAT_COUNT}-seat layout is supported, got ${seatCount}`);
   }
   const area: SeatArea = { handSlots: handSize + 1, meldSlots: Math.floor((handSize + 1) / MELD_HAND_TILES) };
-  const seat = (position: Position, rel: number): SeatLayout => seatLayoutOf(table, position, rel, area, latest, faces, style, extras);
+  const seat = (position: Position, rel: number): SeatLayout => seatLayoutOf(table, position, rel, area, latest, faces, style, extras, rowCounts);
   return {
     seats: POSITIONS.map(seat),
     hand: layoutHand(view, drawn, style.redFives, extras),

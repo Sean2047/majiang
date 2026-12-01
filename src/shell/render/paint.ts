@@ -23,6 +23,9 @@ import type { CenterLayout, DiscardTile, HandLayout, MeldLayout, SeatLayout, Tab
 export const STAGE_W = 960;
 export const STAGE_H = 918; // TASK-032：+80（辅助显示卡槽 76 + 间距 4）；TASK-053：−52（顶栏 30 + 底栏 22，二者无外边距）
 const MAX_SCALE = 1.25;
+/** 手机横屏宽舞台（TASK-109 §1.2，起草试排 v4 起点）：同一 layoutTable 输出，另一套轨道尺寸（style.css .stage.phone） */
+export const PHONE_STAGE_W = 940;
+export const PHONE_STAGE_H = 428;
 
 /** 操作条右侧三键（TASK-048 §1.2–1.4）；整场结束后不出现。TASK-047：自动（托管）接通；结果浮层开着时帮助置灰（REVIEW-TASK-048 I1） */
 export interface SideKeys {
@@ -101,6 +104,8 @@ export interface ScreenModel {
   readonly spectator?: SpectatorModel | null;
   /** 中央框最下一行的提示（TASK-059：过水；app 给出中性文字）；缺省 / null ＝ 不出。牌谱查看的状态行优先 */
   readonly status?: string | null;
+  /** 手机横屏版面（TASK-109）：宽舞台、人像挂在各自牌河旁、操作条加"全屏"；缺省 / false ＝ 电脑版面（DOM 逐字不变） */
+  readonly phone?: boolean;
 }
 
 /** 中央框最下一行：牌谱查看的出错 / 载入中（data-replay="status"），或人机对局的提示（data-center="status"，过水） */
@@ -119,7 +124,7 @@ function meldNode(m: MeldLayout, size: string, vertical: boolean): HTMLElement {
   return box;
 }
 
-function riverNode(s: SeatLayout): HTMLElement {
+function riverNode(s: SeatLayout, fig: readonly HTMLElement[] | null = null): HTMLElement {
   const river = el('div', `river ${s.position}`);
   river.dataset.overflow = String(s.river.overflow);
   s.river.rows.forEach((row) => {
@@ -127,11 +132,30 @@ function riverNode(s: SeatLayout): HTMLElement {
     row.forEach((d) => r.appendChild(discardNode(d, s.vertical || d.riichi)));
     river.appendChild(r);
   });
+  if (fig !== null) {
+    river.style.setProperty('--rr', String(s.river.rows.length)); // 手机版面的牌河定尺寸（style.css .stage.phone .river）
+    river.style.setProperty('--rs', String(s.river.rowSize));
+    river.append(...fig);
+  }
   return river;
 }
 
+/** 手机横屏（TASK-109 §1.7 ⑤⑥）：人像（无头像时只有名牌）挂在该家牌河旁——对家在牌河左、上家在下、下家在上、本家在右（style.css .stage.phone .pfig）。
+ *  本家的花牌 / 信息栏（电脑版面挂在名牌右侧）另成一块挂在本家牌河左侧（.ptail）：牌河右侧到下家牌河之间只放得下人像 */
+function phoneFigure(s: SeatLayout, tail: readonly HTMLElement[] = [], jolt = false): HTMLElement[] {
+  const box = el('div', jolt ? 'pfig jolt' : 'pfig'); // jolt：该家手牌张数刚变（摸 / 打 / 鸣），人像向牌桌中央抖一下（开发者 2026-11-30：电脑版面头像随手牌伸缩而动）
+  const url = avatarOf(s);
+  if (url !== null) box.appendChild(avatarNode(url, 's112'));
+  box.appendChild(labelNode(s, true));
+  if (tail.length === 0) return [box];
+  const t = el('div', 'ptail');
+  t.append(...tail);
+  return [box, t];
+}
+
 /** 座位标签；有名牌（TASK-045）时为名牌：名字一行 + "方位 · 风 · 庄 · 点数"一行（头像不在名牌里，贴在手牌的右手端，TASK-053） */
-function labelNode(s: SeatLayout): HTMLElement {
+/** phone：手机横屏牌桌（TASK-109）——名牌名字取 plate.short（姓名过长时为姓），电脑版面照旧 */
+function labelNode(s: SeatLayout, phone = false): HTMLElement {
   const riichi = s.riichi ? text().paint.riichiMark : '';
   if (s.plate === null) {
     const label = el('div', 'seat-label', `${s.label}${riichi}`);
@@ -141,7 +165,9 @@ function labelNode(s: SeatLayout): HTMLElement {
   const box = el('div', 'seat-label plate');
   box.dataset.plate = s.plate.name;
   const t = el('div', 'plate-text');
-  const t1 = el('div', 't1', `${s.plate.name}${riichi}`);
+  // 手机（R2 W2）：只有名字进限宽省略（.nm），立直标记与第二行（风位 · 庄 · 点数）不截；电脑照旧一段文字
+  const t1 = phone ? el('div', 't1') : el('div', 't1', `${s.plate.name}${riichi}`);
+  if (phone) t1.append(el('span', 'nm', s.plate.short ?? s.plate.name), riichi);
   if (s.mark !== undefined) t1.appendChild(markNode(s.mark));
   t.append(t1, el('div', 't2', s.plate.detail));
   box.appendChild(t);
@@ -179,10 +205,10 @@ const avatarOf = (s: SeatLayout): string | null => s.plate?.avatar ?? null;
 /** 头像贴在手牌行（列）的右手端（TASK-053 §1.3）：端点由 AVATAR_END_OF 给出；无头像（人机对局的下方座位）不放。
  *  DEC-175：行内只占 56 px 槽位（手牌位置不变），槽上挂"人像"——112 px 头像 + 其下名牌两行，伸出槽外、不占版面、不挡点击；
  *  头像加载失败即移除，名牌留在原处 */
-function handLine(cls: string, s: SeatLayout, content: readonly HTMLElement[]): HTMLElement {
+function handLine(cls: string, s: SeatLayout, content: readonly HTMLElement[], phone = false, ends: readonly HTMLElement[] = []): HTMLElement {
   const line = el('div', cls);
-  const url = avatarOf(s);
-  const slot: HTMLElement[] = [];
+  const url = phone ? null : avatarOf(s); // 手机横屏：人像挂在牌河旁（phoneFigure），行内不留槽
+  const slot: HTMLElement[] = [...ends];
   if (url !== null) {
     const fig = el('div', 'figure');
     fig.append(avatarNode(url, 's112'), labelNode(s));
@@ -197,17 +223,26 @@ function handLine(cls: string, s: SeatLayout, content: readonly HTMLElement[]): 
 /** 座位标签位：有头像时名牌挂在头像下，这里只留等高空位（手牌位置不变，DEC-175） */
 const labelSlot = (s: SeatLayout): HTMLElement => (avatarOf(s) === null ? labelNode(s) : el('div', 'plate-gap'));
 
-function seatNode(s: SeatLayout): HTMLElement {
+/** 手机横屏他家副露行（列）最多放几组；其余接在手牌行（列）里（开发者 2026-11-30） */
+const PHONE_MELD_ROW_GROUPS = 3;
+
+function seatNode(s: SeatLayout, phone: boolean): HTMLElement {
   const box = el('div', `seat ${s.position}`);
-  box.appendChild(labelSlot(s));
+  if (!phone) box.appendChild(labelSlot(s));
   const body = el('div', 'seat-body');
   const back = el('div', 'hand backs');
   for (let i = 0; i < s.backCount; i++) back.appendChild(tileNode(null, `sm${s.vertical ? ' side' : ''}`));
   (s.shown ?? []).forEach((f) => back.appendChild(tileNode(f, `sm${s.vertical ? ' side' : ''}`)));
-  const line = handLine('hand-line', s, [wonNode(s) ?? back]);
+  // 手机横屏（开发者 2026-11-30，台式五杠排不下）：前 3 组副露在副露行（列），第 4 / 5 组（少见）接在手牌行（列）的右手端（电脑版面头像所在端，AVATAR_END_OF），离手牌由近到远
+  const odd = phone ? s.melds.slice(0, PHONE_MELD_ROW_GROUPS) : s.melds;
+  const even = phone ? s.melds.slice(PHONE_MELD_ROW_GROUPS) : [];
+  const evenSize = s.flowers !== null || s.info !== undefined ? 'fx' : 'xs';
+  const evenNodes = even.map((m) => meldNode(m, evenSize, s.vertical));
+  const ends = AVATAR_END_OF[s.position] === 'start' ? evenNodes.reverse() : evenNodes;
+  const line = handLine('hand-line', s, [wonNode(s) ?? back], phone, ends);
   if (s.extra !== undefined) line.dataset.extra = String(s.extra); // 对家：多出的那张在人像侧，人像外移一张牌位（style.css）
   body.appendChild(line);
-  body.appendChild(meldsNode(s, 'melds', 'xs'));
+  body.appendChild(meldsNode(phone ? { ...s, melds: odd } : s, 'melds', 'xs'));
   box.appendChild(body);
   return box;
 }
@@ -300,15 +335,25 @@ function flowersNode(flowers: readonly TileFace[], vertical: boolean): HTMLEleme
 }
 
 /** 本家：名牌位 + 手牌行。有花牌行时花牌一排挂在名牌（或名牌空位）右侧，副露区只留副露一排（TASK-059c，mockup rev059c B / E） */
-function ownNode(layout: TableLayout, controls: Controls | null, onClick: (c: Click) => void): HTMLElement {
+/** 本家名牌位右侧的附件：花牌一排 / 信息栏（＋和牌张条）/ 已和标记 */
+function ownTail(own: SeatLayout): HTMLElement[] {
+  const tail: HTMLElement[] = [];
+  if (own.flowers !== null) tail.push(flowersNode(own.flowers, own.vertical));
+  if (own.info !== undefined) tail.push(infoNode(own.info, false, own.winStrip)); // TASK-075：信息栏挂在名牌右侧（同本家花牌）；TASK-085：其后接和牌张条
+  else if (own.won !== undefined) tail.push(wonMark(own.won.note)); // TASK-075：本家已和（手牌照常在手牌行）
+  return tail;
+}
+
+/** phone：名牌 / 人像与附件挂在本家牌河右侧（tableNode），这里只有手牌行 */
+function ownNode(layout: TableLayout, controls: Controls | null, onClick: (c: Click) => void, phone: boolean): HTMLElement {
   const own = layout.seats[0];
   const box = el('div', 'own');
-  const label = labelSlot(own);
-  if (own.flowers !== null) label.appendChild(flowersNode(own.flowers, own.vertical));
-  if (own.info !== undefined) label.appendChild(infoNode(own.info, false, own.winStrip)); // TASK-075：信息栏挂在名牌右侧（同本家花牌）；TASK-085：其后接和牌张条
-  else if (own.won !== undefined) label.appendChild(wonMark(own.won.note)); // TASK-075：本家已和（手牌照常在手牌行）
-  box.appendChild(label);
-  box.appendChild(handLine('own-row', own, [handNode(layout.hand, controls, onClick), meldsNode(own, 'melds own-melds', 'sm', false)]));
+  if (!phone) {
+    const label = labelSlot(own);
+    label.append(...ownTail(own));
+    box.appendChild(label);
+  }
+  box.appendChild(handLine('own-row', own, [handNode(layout.hand, controls, onClick), meldsNode(own, 'melds own-melds', 'sm', false)], phone));
   return box;
 }
 
@@ -359,12 +404,31 @@ function smallKey(cls: string, id: string, label: string, on: (() => void) | nul
 }
 
 /** 分隔线 + 自动 / 帮助 / 退出；z 序高于浮层（局结果浮层开着时也可退出，§1.2）。自动开着时高亮、文字"自动中" */
-function sideNodes(side: SideKeys | null | undefined): HTMLElement[] {
+function sideNodes(side: SideKeys | null | undefined, phone = false): HTMLElement[] {
   if (side === undefined || side === null) return [];
   const t = text().paint;
   const auto = smallKey(`btn ${side.auto.on ? 'primary' : 'ghost'} sm side`, 'auto', side.auto.on ? t.autoOn : t.auto, side.auto.onToggle);
   auto.setAttribute('aria-pressed', String(side.auto.on));
-  return [el('span', 'sep'), auto, smallKey('btn ghost sm side', 'help', t.help, side.onHelp), smallKey('btn ghost sm side', 'leave', t.leave, side.onLeave)];
+  const full = phone ? fullscreenKey() : null;
+  return [el('span', 'sep'), ...(full === null ? [] : [full]), auto, smallKey('btn ghost sm side', 'help', t.help, side.onHelp), smallKey('btn ghost sm side', 'leave', t.leave, side.onLeave)];
+}
+
+/** "全屏 / 恢复"一键两用（TASK-109 3b；开发者 2026-11-30 改为图标键）：只在手机横屏版面；浏览器不支持（fullscreenEnabled 为假，如 iPhone Safari）时不画。
+ *  键面无文字——图标由样式按 aria-pressed 画（向外四角 ＝ 全屏、向内四角 ＝ 恢复），换语言不变；文字只进 aria-label / title（读屏与长按提示）。
+ *  切换后 app 经 fullscreenchange / resize 重画，aria-pressed 随 fullscreenElement 更新 */
+function fullscreenKey(): HTMLElement | null {
+  const doc = typeof document === 'undefined' ? undefined : document;
+  if (doc === undefined || doc.fullscreenEnabled !== true) return null;
+  const on = doc.fullscreenElement !== null && doc.fullscreenElement !== undefined;
+  const t = text().paint;
+  const b = smallKey('btn ghost sm side icon', 'fullscreen', '', () => {
+    if (doc.fullscreenElement) void doc.exitFullscreen().catch(() => undefined);
+    else void doc.documentElement.requestFullscreen().catch(() => undefined);
+  });
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', on ? t.exitFullscreen : t.fullscreen);
+  b.setAttribute('title', on ? t.exitFullscreen : t.fullscreen);
+  return b;
 }
 
 /** 观战 / 牌谱查看的三档速度（键名取自 text().paint.speeds） */
@@ -453,11 +517,28 @@ function barNode(controls: Controls | null, onClick: (c: Click) => void, tail: r
   return wrap;
 }
 
-function tableNode(layout: TableLayout, status: CenterStatus | null): HTMLElement {
+/** 各家手牌张数（下、右、上、左；手机版面人像抖动用：与上一帧舞台的 data-hands 比较） */
+function handCounts(layout: TableLayout): string {
+  return layout.seats
+    .map((s) => (s.position === 'bottom' ? layout.hand.tiles.length + (layout.hand.drawn === null ? 0 : 1) : s.won !== undefined ? -1 : s.backCount + (s.shown?.length ?? 0)))
+    .join(',');
+}
+
+function joltOf(prev: string | undefined, next: string, layout: TableLayout): ReadonlySet<string> {
+  if (prev === undefined) return new Set();
+  const a = prev.split(',');
+  const b = next.split(',');
+  return new Set(layout.seats.filter((_, i) => a[i] !== b[i]).map((s) => s.position));
+}
+
+function tableNode(layout: TableLayout, status: CenterStatus | null, phone: boolean, jolt: ReadonlySet<string> = new Set()): HTMLElement {
   const table = el('div', layout.seats.some((s) => s.flowers !== null || s.info !== undefined) ? 'table fl' : 'table'); // 有花牌行 / 信息栏：牌河小一档（style.css .table.fl）
   const bySeat = new Map(layout.seats.map((s) => [s.position, s]));
-  for (const pos of ['top', 'left', 'right'] as const) table.appendChild(seatNode(bySeat.get(pos)!));
-  for (const pos of ['top', 'left', 'right', 'bottom'] as const) table.appendChild(riverNode(bySeat.get(pos)!));
+  for (const pos of ['top', 'left', 'right'] as const) table.appendChild(seatNode(bySeat.get(pos)!, phone));
+  for (const pos of ['top', 'left', 'right', 'bottom'] as const) {
+    const s = bySeat.get(pos)!;
+    table.appendChild(riverNode(s, phone ? phoneFigure(s, pos === 'bottom' ? ownTail(s) : [], jolt.has(pos)) : null));
+  }
   table.appendChild(centerNode(layout.center, status));
   return table;
 }
@@ -476,33 +557,46 @@ function markMode(stage: HTMLElement, sp: SpectatorModel | null, rp: ReplayKeys 
   if (rp.rounds !== null) stage.dataset.replayRounds = String(rp.rounds);
 }
 
-/** 舞台整体等比缩放：外壳占缩放后的尺寸（不产生滚动条），舞台本身保持固定逻辑尺寸 */
-function fit(stage: HTMLElement, shell: HTMLElement): void {
-  const s = Math.min(MAX_SCALE, window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+/** 舞台整体等比缩放：外壳占缩放后的尺寸（不产生滚动条），舞台本身保持固定逻辑尺寸。
+ *  手机版面按 documentElement.clientWidth / clientHeight（初始包含块）取视口：手机浏览器在内容一时宽于视口（视口变窄、旧舞台还在）时会把
+ *  innerWidth 放大到内容宽，按它缩放会把舞台定在过宽处、再也缩不回来（TASK-109 第㉒路，915 → 851 实测 innerWidth 865）；电脑版面照旧 */
+function fit(stage: HTMLElement, shell: HTMLElement, w: number, h: number, phone = false): void {
+  const vw = phone ? Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth) : window.innerWidth;
+  const vh = phone ? Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight) : window.innerHeight;
+  const s = Math.min(MAX_SCALE, vw / w, vh / h);
   stage.style.transform = `scale(${s})`;
-  shell.style.width = `${STAGE_W * s}px`;
-  shell.style.height = `${STAGE_H * s}px`;
+  shell.style.width = `${w * s}px`;
+  shell.style.height = `${h * s}px`;
 }
 
 export function paintTable(root: HTMLElement, m: ScreenModel): void {
   const shell = el('div', 'shell');
-  const stage = el('div', 'stage');
-  stage.style.width = `${STAGE_W}px`;
-  stage.style.height = `${STAGE_H}px`;
+  const phone = m.phone === true;
+  const stage = el('div', phone ? 'stage phone' : 'stage');
+  const [w, h] = phone ? [PHONE_STAGE_W, PHONE_STAGE_H] : [STAGE_W, STAGE_H];
+  stage.style.width = `${w}px`;
+  stage.style.height = `${h}px`;
   const sp = m.spectator ?? null;
   const rp = sp?.replay ?? null;
   markMode(stage, sp, rp);
   stage.dataset.handSlots = String(m.layout.seats[0]?.area.handSlots ?? 0); // 手牌槽数（中性，不认规则集）：style.css 十六张版面按它分（TASK-068 G-1 / G-3）
-  const riverRows = m.layout.seats[0]?.river.rows.length ?? RIVER_ROWS;
+  const riverRows = m.layout.seats[1]?.river.rows.length ?? RIVER_ROWS; // 右家：两种版面每行都是 RIVER_ROW_SIZE（TASK-109）；电脑版面四家同值
   if (riverRows !== RIVER_ROWS) stage.dataset.riverRows = String(riverRows); // 牌河行数（中性，不认规则集）：style.css 五行牌河按它分（TASK-075 ▢-5）
-  const tail = sideNodes(m.side);
+  const tail = sideNodes(m.side, phone);
   const bar = sp !== null ? (sp.ended === true ? el('div', 'barwrap') : spectatorBarNode(sp)) : m.choice !== null ? choiceBarNode(m.choice, tail) : barNode(m.controls, m.onClick, tail);
   const status = centerStatusOf(rp?.status ?? null, m.status ?? null);
-  stage.append(tableNode(m.layout, status), ownNode(m.layout, m.controls, m.onClick), assistNode(sp?.cells ?? m.assist, sp !== null), bar);
+  let jolt: ReadonlySet<string> = new Set();
+  if (phone) {
+    const hands = handCounts(m.layout);
+    const prev = (root.children[0] as HTMLElement | undefined)?.children[0] as HTMLElement | undefined; // 上一帧：root > .shell > .stage（别的屏无 data-hands ⇒ 不抖）
+    jolt = joltOf(prev?.dataset?.hands, hands, m.layout);
+    stage.dataset.hands = hands;
+  }
+  stage.append(tableNode(m.layout, status, phone, jolt), ownNode(m.layout, m.controls, m.onClick, phone), assistNode(sp?.cells ?? m.assist, sp !== null), bar);
   stage.append(el('div', 'events', m.eventLine));
   if (m.help !== undefined && m.help !== null) stage.appendChild(helpNode(m.help, m.seed));
-  if (m.overlay !== null) stage.appendChild(overlayNode(m.overlay));
+  if (m.overlay !== null) stage.appendChild(overlayNode(m.overlay, phone));
   shell.appendChild(stage);
-  fit(stage, shell);
+  fit(stage, shell, w, h, phone);
   root.replaceChildren(shell);
 }

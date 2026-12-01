@@ -121,7 +121,9 @@ body{background:var(--felt-2);color:var(--ink);overflow:hidden;
 .t.riichi .in{outline:2px solid #e8a33d;outline-offset:-2px}
 .t.latest{filter:drop-shadow(0 0 4px var(--gold))}
 .t.latest .in{outline:2px solid var(--gold);outline-offset:1px}
-.t.can{cursor:pointer}.t.can:hover{transform:translateY(-4px)}
+.t.can{cursor:pointer}
+/* TASK-109：悬停上浮只在能悬停的设备上（触屏点按后 :hover 会"粘住"） */
+@media(hover:hover){.t.can:hover{transform:translateY(-4px)}}
 .t.off .in{filter:brightness(.62)}
 
 /* ── 辅助显示卡（TASK-032，node5:136-145 的 KPI 横排；卡槽固定高度，关掉全部开关时留空槽，舞台尺寸不变）── */
@@ -510,3 +512,117 @@ textarea.edit-input{resize:vertical;line-height:1.45}
 .prep:has(>[data-prep="variant"])>[data-prep="difficulty"]{grid-row:4}
 .prep:has(>[data-prep="variant"])>[data-prep="opponents"]{grid-row:2/4}
 .prep:has(>[data-prep="variant"])>[data-prep="seat"]{grid-row:4}
+
+/* ── TASK-109 手机横屏（<html data-layout>，判定条件只在 shell/render/viewport.ts）──
+   牌桌宽舞台 .stage.phone（940 × 428 逻辑像素，paint.ts PHONE_STAGE_W / H）：沿用各家内部相对位置（手牌 / 副露 / 花 / 信息栏 / 牌河），
+   开发者 2026-11-30：各家副露、花、牌河以手牌为基线紧密排列，左右两家随手牌列贴边，中央留大；对家留副露位、牌河同本家 3 行（DEC-360 ③）。
+   网格列 ＝ 左家 | 左家牌河 | 中央（余下）| 右家牌河 | 右家，前后四列按内容取宽；行 ＝ 对家 | 对家牌河 | 中央框（余下）| 本家牌河。
+   人像（无头像时为名牌）挂在各自牌河旁（paint.ts phoneFigure）：对家在牌河左、上家在下、下家在上、本家在右（DEC-361 / 362）。
+   不显示辅助显示卡槽与最下方事件行（DEC-360 ①）。选择器以 #app 起头：高于电脑版面各条（含 .stage[data-river-rows] 等多类选择器），电脑版面不受影响 */
+#app .stage.phone{padding:6px 10px}
+#app .stage.phone .assist-slot,#app .stage.phone .events{display:none}
+#app .stage.phone .table{width:920px;height:316px;align-self:stretch;grid-template-columns:auto auto minmax(0,1fr) auto auto;
+  grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:6px;row-gap:2px}
+/* 他家的牌（手牌背、副露、花、推倒）与全部牌河、宝牌：22 × 30 */
+#app .stage.phone .seat .t,#app .stage.phone .river .t.sm,#app .stage.phone .center .t.sm{--w:22px;--h:30px}
+#app .stage.phone[data-hand-slots="17"] .seat.left .backs .t,#app .stage.phone[data-hand-slots="17"] .seat.right .backs .t{--w:18px;--h:25px}
+/* 对家：手牌行在上、副露行（固定 30 高，无副露也留位）在下；花牌 / 信息栏接在副露右侧 */
+/* 对家只占中央列（左右牌河之间）；副露行（前 3 组 ＋ 花牌）超出中央列宽时只向右伸（safe center：下家牌河在下方，那一带空着），不压上家牌河 */
+#app .stage.phone .seat.top{grid-column:3;grid-row:1;align-items:stretch;gap:0;min-width:0}
+#app .stage.phone .seat.top .seat-body{width:auto;gap:3px;align-items:safe center}
+#app .stage.phone .seat.top .hand-line{margin-left:0;align-self:center;gap:6px}
+/* 第 2 / 4 组副露接在手牌行（列）里（paint.ts seatNode） */
+#app .stage.phone .seat.left .hand-line,#app .stage.phone .seat.right .hand-line{gap:4px}
+#app .stage.phone .seat.top .backs,#app .stage.phone .seat.top .hand.won{height:30px;gap:1px}
+#app .stage.phone .seat.top .melds{width:auto;min-width:120px;height:30px;gap:6px;flex-direction:row;align-items:center;justify-content:center}
+#app .stage.phone .seat.top .melds.fl .meld-row,#app .stage.phone .seat.top .melds.fl .flowers{height:30px;padding-left:0}
+#app .stage.phone .seat.top .melds.fl .info,#app .stage.phone .seat.top .melds.fl .info-wrap{margin-left:0;align-self:center}
+/* 左右两家：座位列纵向占满牌桌、贴舞台边；手牌列在最外、副露列 / 花或信息栏列依次向内紧贴 */
+/* 上家手牌列上端对齐对家手牌行下端（与下家手牌列下端对齐本家手牌行上端同一做法；开发者 2026-11-30），上家牌河随之 */
+#app .stage.phone .seat.left{grid-column:1;grid-row:1/5;margin-top:32px}
+#app .stage.phone .seat.right{grid-column:5;grid-row:1/5}
+#app .stage.phone .seat.left .seat-body,#app .stage.phone .seat.right .seat-body{gap:3px;flex:1;min-height:0}
+#app .stage.phone .seat.left .backs,#app .stage.phone .seat.right .backs,#app .stage.phone .seat.left .hand.won,#app .stage.phone .seat.right .hand.won{width:30px;gap:0}
+#app .stage.phone .seat.left .melds,#app .stage.phone .seat.right .melds{width:auto;min-width:30px;height:auto;gap:4px}
+#app .stage.phone .seat.left .melds.fl .meld-row,#app .stage.phone .seat.right .melds.fl .meld-row,
+#app .stage.phone .seat.left .melds.fl .flowers,#app .stage.phone .seat.right .melds.fl .flowers{width:30px}
+#app .stage.phone .seat.left .info.v,#app .stage.phone .seat.right .info.v{width:30px}
+/* 牌河：尺寸按行数 / 每行张数固定（paint.ts 在手机版面给 --rr / --rs），不随张数伸缩；上下两家 3 行（立直 8 张一行、川式 10 张），左右两家照电脑版面 */
+#app .stage.phone .river{position:relative;gap:2px;place-self:auto}
+#app .stage.phone .river.top,#app .stage.phone .river.bottom{width:calc(var(--rs) * 24px - 2px);height:calc(var(--rr) * 32px - 2px)}
+#app .stage.phone .river.top .rrow,#app .stage.phone .river.bottom .rrow{height:30px;max-width:none}
+#app .stage.phone .river.left,#app .stage.phone .river.right{width:calc(var(--rr) * 32px - 2px);height:calc(var(--rs) * 24px - 2px)}
+#app .stage.phone .river.left .rrow,#app .stage.phone .river.right .rrow{width:30px;max-height:none}
+#app .stage.phone .river.top{grid-column:3;grid-row:2;justify-self:center;align-self:start}
+#app .stage.phone .river.bottom{grid-column:3;grid-row:4;justify-self:center;align-self:end}
+#app .stage.phone .river.left{grid-column:2;grid-row:1/5;justify-self:start;align-self:start;margin-top:32px}
+#app .stage.phone .river.right{grid-column:4;grid-row:1/5;justify-self:end;align-self:end}
+/* 人像：头像 64 ＋ 名牌（宽随内容）；本家的花牌 / 信息栏（.ptail）在本家牌河左侧、底对齐，长了向上折行 */
+#app .stage.phone .pfig{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1px;z-index:2;pointer-events:none}
+#app .stage.phone .pfig .av.s112{width:64px;height:64px}
+#app .stage.phone .pfig .seat-label{height:auto;display:block;text-align:center;white-space:nowrap}
+/* R1 修复期发现（第㉒路川式牌桌）：人像宽随名牌文字，长名字（含自定义人物名）会把对家人像挤进上家牌河、本家名牌压下家牌河；名字（.nm）限宽 76（人像 64 ＋ 余量），超长单行省略；立直标记与第二行（风位 · 庄 · 点数）不截（R2 W2：限宽曾落在整块名牌上，截掉台式庄家点数） */
+#app .stage.phone .pfig .plate .t1 .nm{display:inline-block;max-width:76px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+/* 人像紧贴牌河靠手牌的一侧（开发者 2026-11-30）：对家顶对齐、本家底对齐、上家左对齐、下家右对齐 */
+#app .stage.phone .river.top>.pfig{right:calc(100% + 2px);top:0;--jx:0px;--jy:6px}
+#app .stage.phone .river.bottom>.pfig{left:calc(100% + 2px);bottom:0;--jx:0px;--jy:-6px}
+#app .stage.phone .ptail{position:absolute;right:calc(100% + 8px);bottom:0;display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;align-items:center;gap:4px;width:max-content;max-width:224px;z-index:2}
+#app .stage.phone .ptail>*{position:static;transform:none}
+#app .stage.phone .ptail .flowers{flex-wrap:wrap;justify-content:flex-end;max-width:224px}
+#app .stage.phone .ptail .info-wrap{flex-wrap:wrap;justify-content:flex-end}
+#app .stage.phone .ptail .info,#app .stage.phone .ptail .info-wrap>.info{height:24px}
+#app .stage.phone .river.left>.pfig{top:calc(100% + 2px);left:0;align-items:flex-start;--jx:6px;--jy:0px}
+#app .stage.phone .river.right>.pfig{bottom:calc(100% + 2px);right:0;align-items:flex-end;--jx:-6px;--jy:0px}
+#app .stage.phone .river.left>.pfig .seat-label{text-align:left}
+#app .stage.phone .river.right>.pfig .seat-label{text-align:right}
+/* 手牌张数刚变（摸 / 打 / 鸣）：人像从原位向牌桌中央抖一下再回原位（paint.ts .pfig.jolt） */
+#app .stage.phone .pfig.jolt{animation:pfig-jolt .28s ease-out}
+@keyframes pfig-jolt{40%{transform:translate(var(--jx),var(--jy))}}
+@media(prefers-reduced-motion:reduce){#app .stage.phone .pfig.jolt{animation:none}}
+/* 中央信息框：长框，各行一行排开 */
+#app .stage.phone .center{grid-column:3;grid-row:3;width:100%;height:auto;min-height:44px;max-height:100%;place-self:center stretch;flex-direction:row;flex-wrap:wrap;
+  justify-content:space-around;align-items:center;padding:4px 14px;gap:4px 16px}
+#app .stage.phone .center .round{font-size:17px}
+#app .stage.phone .center .dora{margin-top:0;flex-direction:row;gap:6px}
+#app .stage.phone .center .dora-row{height:30px}
+#app .stage.phone .center .status.pass{margin-top:0}
+/* 本家：只有手牌行（名牌在牌河右侧）；行起点按手牌格数使无副露满手居中 */
+#app .stage.phone .own{height:58px;justify-content:flex-end}
+#app .stage.phone .own-row{padding-left:152px}
+#app .stage.phone[data-hand-slots="17"] .own-row{padding-left:88px}
+/* 操作条：一行（候选接在槽位之后） */
+#app .stage.phone .barwrap{height:42px;flex-direction:row;justify-content:center;padding-top:2px;margin-top:0;gap:6px}
+#app .stage.phone .bar{height:38px;gap:6px}
+#app .stage.phone .cands{height:38px}
+#app .stage.phone .bar .btn{padding:4px 13px;font-size:14px;min-height:38px;min-width:48px}
+/* 全屏 / 恢复图标键（开发者 2026-11-30）：键面无文字，aria-pressed 假 ＝ 向外四角（全屏）、真 ＝ 向内四角（恢复）；八段纯色渐变画角（不用 SVG 数据 URI——其 xmlns 网址被离线包检查拦下），随文字色 */
+#app .stage.phone .bar .btn.icon{padding:4px 10px;display:inline-flex;align-items:center;justify-content:center}
+#app .stage.phone .bar .btn.icon::before{content:"";width:20px;height:20px;background:linear-gradient(currentColor,currentColor) left top/8px 3px,linear-gradient(currentColor,currentColor) left top/3px 8px,linear-gradient(currentColor,currentColor) right top/8px 3px,linear-gradient(currentColor,currentColor) right top/3px 8px,linear-gradient(currentColor,currentColor) left bottom/8px 3px,linear-gradient(currentColor,currentColor) left bottom/3px 8px,linear-gradient(currentColor,currentColor) right bottom/8px 3px,linear-gradient(currentColor,currentColor) right bottom/3px 8px;background-repeat:no-repeat}
+#app .stage.phone .bar .btn.icon[aria-pressed=true]::before{background:linear-gradient(currentColor,currentColor) left 0 top 5px/8px 3px,linear-gradient(currentColor,currentColor) left 5px top 0/3px 8px,linear-gradient(currentColor,currentColor) right 0 top 5px/8px 3px,linear-gradient(currentColor,currentColor) right 5px top 0/3px 8px,linear-gradient(currentColor,currentColor) left 0 bottom 5px/8px 3px,linear-gradient(currentColor,currentColor) left 5px bottom 0/3px 8px,linear-gradient(currentColor,currentColor) right 0 bottom 5px/8px 3px,linear-gradient(currentColor,currentColor) right 5px bottom 0/3px 8px;background-repeat:no-repeat}
+#app .stage.phone .bar .sep{margin:0 4px}
+/* 浮层卡片：不超出舞台，超出时卡内滚动 */
+#app .stage.phone .overlay .card{min-width:0;max-width:calc(100% - 16px);max-height:calc(100% - 12px);overflow-y:auto;padding:12px 18px}
+#app .stage.phone .rgrid{max-height:none}
+/* 川式局结果（开发者 2026-11-30）：逐笔表并入左栏（paintResult 按 phone 放置，data-phone），左栏放宽，右栏只剩点数移动 */
+#app .stage.phone .rgrid.blood[data-phone]{grid-template-columns:1.5fr 1fr}
+#app .stage.phone .rgrid.blood[data-phone][data-scroll]>.rcol:first-child{flex:1.5 1 0}
+#app .stage.phone .rgrid.blood[data-phone]:not([data-scroll])>.rcol:last-child{position:sticky;top:0;align-self:start}
+/* 竖屏提示层（DEC-359 本任务 3）：盖满屏幕、居中一行；底下的屏照常绘制但不显示，转回横屏即原样出现 */
+#rotate-hint{display:none}
+:root[data-layout=portrait] #rotate-hint{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;gap:22px;align-items:center;justify-content:center;
+  padding:24px;background:var(--felt-2);color:var(--ink);font-size:18px;letter-spacing:.1em;text-align:center}
+:root[data-layout=portrait] #rotate-hint::before{content:"";width:36px;height:60px;border:3px solid var(--gold);border-radius:7px;animation:rotate-hint 1.8s ease-in-out infinite}
+@keyframes rotate-hint{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+:root[data-layout=portrait] #app{display:none}
+/* 菜单类屏（主页 / 选场 / 准备 / 设置 / 牌谱 / 更换面板）在手机横屏下紧凑：外距、卡片内距、表格行距、标题字号收小，整屏仍在屏内纵向滚动（TASK-109 §1.3） */
+:root[data-layout=phone] .settings,:root[data-layout=phone] .home{width:calc(100vw - 16px);max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);gap:8px}
+:root[data-layout=phone] .settings-card{padding:10px 12px}
+:root[data-layout=phone] .settings-card h2{margin-bottom:6px}
+:root[data-layout=phone] .settings-head h1{font-size:17px}
+:root[data-layout=phone] .home-head h1,:root[data-layout=phone] .home h1{font-size:30px}
+:root[data-layout=phone] .settings-table td{padding:4px 8px}
+:root[data-layout=phone] .settings-grid,:root[data-layout=phone] .home-grid,:root[data-layout=phone] .venue-grid,:root[data-layout=phone] .prep{gap:8px}
+:root[data-layout=phone] .home-entry-actions{margin-top:8px}
+:root[data-layout=phone] .resume-card{min-width:0}
+/* 主页 / 设置 / 准备等屏之外的浮层卡片（帮助、确认）：不超出视口 */
+:root[data-layout=phone] .overlay .card{min-width:0;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow-y:auto}

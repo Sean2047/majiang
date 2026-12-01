@@ -1,11 +1,12 @@
 {
   "name": "麻将",
   "short_name": "麻将",
-  "description": "离线单机日本麻将（人机对局）",
+  "description": "离线单机麻将（人机对局：立直、港式、台式、川式）",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "landscape",
   "background_color": "#15352a",
   "theme_color": "#15352a",
   "icons": [

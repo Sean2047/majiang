@@ -632,6 +632,8 @@ export const ja = {
     auto: 'オート',
     help: 'ヘルプ',
     leave: '退出',
+    fullscreen: '全画面',
+    exitFullscreen: '全画面を終了',
     speeds: { skip: '演出スキップ', fast: '高速', normal: '標準' },
     stepBack: '‹ 前へ',
     resume: '続ける',
@@ -715,7 +717,7 @@ export const ja = {
     exportRecord: '牌譜を書き出す',
   },
   /** 页面标题（document.title，app/game.ts 随界面语言设定；TASK-094 §1.4） */
-  page: { title: '麻雀' },
+  page: { title: '麻雀', rotate: '端末を横向きにしてください' },
   /** 牌的角标（shell/render/paint.ts 填进 data-badge，style.css 以 content: attr(data-badge) 显示；TASK-094 §1.5）：换来的新牌、栄和的那张 */
   badges: { fresh: '新', called: '放' },
   // ── 新增分组接在此行之前 ──
