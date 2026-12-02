@@ -21,11 +21,17 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('majiang-') && k !== CACHE).map((k) => caches.delete(k)))));
 });
 
+// TASK-110（微信实测）：安卓微信内置浏览器打开 …/majiang/?diag=1 得 net::ERR_HTTP_RESPONSE_CODE_FAILURE（即本 SW 的 504）——
+//   疑其 Cache.match 不认 ignoreSearch，带查询串的导航全部未命中。页面导航未命中时再按 './' 取缓存的页面（本游戏只有这一个页面）。
+const MATCH = { ignoreSearch: true, ignoreVary: true };
+
 self.addEventListener('fetch', (event) => {
   event.respondWith(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.match(event.request, { ignoreSearch: true, ignoreVary: true }))
-      .then((hit) => hit ?? new Response('', { status: 504, statusText: 'Not in offline cache' })),
+    caches.open(CACHE).then((cache) =>
+      cache
+        .match(event.request, MATCH)
+        .then((hit) => hit ?? (event.request.mode === 'navigate' ? cache.match('./', MATCH) : undefined))
+        .then((hit) => hit ?? new Response('', { status: 504, statusText: 'Not in offline cache' })),
+    ),
   );
 });
