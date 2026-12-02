@@ -3,6 +3,7 @@
 // TASK-044 §1.3：生产构建注册 Service Worker（离线 PWA；dev 服务器下不注册，免得开发时被缓存）。
 import './style.css';
 import { startApp } from './game.js';
+import { startDiag } from './diag.js';
 import { text } from '../shell/text/index.js';
 import spriteUrl from '../assets/mahjong-tiles.webp';
 
@@ -18,7 +19,9 @@ if (root) {
   };
   try {
     const params = new URLSearchParams(location.search);
-    startApp(root, params.get('seed'), params.get('start') !== null).catch(fail); // 先读存档（TASK-042），读完才画首屏
+    // TASK-110 §1.1：?diag=1 ⇒ 检测页（不进游戏：不读写存档、不建 Worker）；SW 注册照常（要测它）
+    if (params.has('diag')) startDiag(root);
+    else startApp(root, params.get('seed'), params.get('start') !== null).catch(fail); // 先读存档（TASK-042），读完才画首屏
   } catch (e) {
     fail(e);
   }

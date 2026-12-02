@@ -626,3 +626,13 @@ textarea.edit-input{resize:vertical;line-height:1.45}
 :root[data-layout=phone] .resume-card{min-width:0}
 /* 主页 / 设置 / 准备等屏之外的浮层卡片（帮助、确认）：不超出视口 */
 :root[data-layout=phone] .overlay .card{min-width:0;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow-y:auto}
+/* ── 检测页（TASK-110 §1.1，?diag=1）：真机截图用，整页可滚动；其余各屏不受影响 ── */
+.diag{width:min(960px,calc(100vw - 16px));max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0}
+.diag-title{font-size:18px;letter-spacing:.14em;color:var(--gold);font-weight:600}
+.diag-actions{display:flex;flex-wrap:wrap;gap:6px}
+.diag-actions a.btn{text-decoration:none}
+.diag-status{font-size:13px;color:var(--gold);overflow-wrap:anywhere}
+.diag-table{border-collapse:collapse;font-size:12.5px}
+.diag-table th,.diag-table td{border:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}
+.diag-table th{color:var(--ink-dim);font-weight:400;white-space:nowrap}
+.diag-table td{overflow-wrap:anywhere;word-break:break-all}
