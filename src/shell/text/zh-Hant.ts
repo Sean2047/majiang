@@ -32,6 +32,13 @@ export const zhHant = {
     recordsBtn: '打開',
     resumeFailed: '無法繼續這局（存檔與當前版本不一致）',
     seedInvalid: '種子無效，已改用隨機種子',
+    /** 下载完再开局（TASK-110 §1.3）：进度、失败、重试、仍然开始；返回微信（§1.4） */
+    downloading: (pct: number) => `正在下載遊戲內容 ${pct}%`,
+    downloadNote: '下載完成後即可開局，之後再打開無需等待',
+    downloadFailed: '下載未完成，請檢查網絡後重試',
+    retry: '重試',
+    startAnyway: '仍然開始',
+    wechatBack: '返回微信',
   },
   /** 准备屏（app/prep.ts）；三段式说明 ＝ [前文, 粗体, 后文] */
   prep: {

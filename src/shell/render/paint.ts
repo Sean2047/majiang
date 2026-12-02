@@ -415,8 +415,8 @@ function sideNodes(side: SideKeys | null | undefined, phone = false): HTMLElemen
 
 /** "全屏 / 恢复"一键两用（TASK-109 3b；开发者 2026-11-30 改为图标键）：只在手机横屏版面；浏览器不支持（fullscreenEnabled 为假，如 iPhone Safari）时不画。
  *  键面无文字——图标由样式按 aria-pressed 画（向外四角 ＝ 全屏、向内四角 ＝ 恢复），换语言不变；文字只进 aria-label / title（读屏与长按提示）。
- *  切换后 app 经 fullscreenchange / resize 重画，aria-pressed 随 fullscreenElement 更新 */
-function fullscreenKey(): HTMLElement | null {
+ *  切换后 app 经 fullscreenchange / resize 重画，aria-pressed 随 fullscreenElement 更新。TASK-110 §1.2：主界面标题行共用同一个键（导出，M1） */
+export function fullscreenKey(): HTMLElement | null {
   const doc = typeof document === 'undefined' ? undefined : document;
   if (doc === undefined || doc.fullscreenEnabled !== true) return null;
   const on = doc.fullscreenElement !== null && doc.fullscreenElement !== undefined;

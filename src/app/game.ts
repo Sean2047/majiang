@@ -56,7 +56,11 @@ import { paintReplay, paintSpectate } from './watch.js';
 import { paintRecords, parseSeedInput } from './records.js';
 import type { Flow, FlowOptions, MatchFlow, Screen } from './flow.js';
 import { paintHome } from './home.js';
-import type { ResumeCard } from './home.js';
+import type { HomeDownload, ResumeCard } from './home.js';
+import { alwaysReady, percentOf } from './readiness.js';
+import type { ReadinessHandle } from './readiness.js';
+import { wechatBackOf } from './wechat.js';
+import type { WechatEnv } from './wechat.js';
 import { anyOn, paintSettings, saveToggles, sizeLabel, twoStep } from './settings.js';
 import type { SettingsModel, TwoStep } from './settings.js';
 import { downloadJson, downloadRecord, identitiesOf } from './matchRecord.js';
@@ -344,6 +348,10 @@ export interface AppDeps {
   readonly flow?: Partial<Pick<FlowOptions, 'sessionFor' | 'opponents' | 'newSeed' | 'transportFor'>>;
   /** 图片管线（TASK-100；缺省 browserImages：createImageBitmap ＋ canvas）；测试注入假管线 */
   readonly images?: ImagePipeline;
+  /** 下载完再开局（TASK-110 §1.3；main.ts 给，缺省恒就绪——node 测试与改动前相同） */
+  readonly readiness?: ReadinessHandle;
+  /** 返回微信（TASK-110 §1.4；main.ts 给，缺省不画键） */
+  readonly wechat?: WechatEnv;
 }
 
 /** 各屏绘制函数共用的装配（TASK-046 §1.2：原 startApp draw 闭包里的变量收拢于此）；settings / saveNotice 可变 */
@@ -362,6 +370,8 @@ interface AppCtx {
   readonly startConfirm: TwoStep;
   readonly writeSettings: (next: SaveSettings) => void;
   readonly redraw: () => void;
+  readonly readiness: ReadinessHandle;
+  readonly wechat: WechatEnv | null;
   /** 语音播放器（TASK-102：设置屏调音量、试听） */
   readonly player: VoicePlayer;
   settings: SaveSettings;
@@ -383,10 +393,30 @@ interface AppCtx {
   seedRule: SessionRuleId;
 }
 
+/** 主界面的下载状态（TASK-110 §1.3）：就绪 ⇒ undefined（不画进度行、入口照常） */
+function homeDownloadOf(r: ReadinessHandle): HomeDownload | undefined {
+  const s = r.state();
+  if (s.kind === 'ready') return undefined;
+  return { pct: percentOf(s), failed: s.kind === 'failed', onRetry: () => r.retry(), onForce: () => r.force() };
+}
+
 function homeScreen(c: AppCtx): void {
   const resume = resumeCardOf(c.flow, c.sink.current());
   const f = c.flow;
-  paintHome(c.root, { notice: f.notice ?? c.saveNotice, resume, onNew: () => f.openVenue(), onSettings: () => f.openSettings(), onSpectate: () => f.openSpectate(), onRecords: () => f.openRecords() });
+  c.readiness.reloadNow(); // SW 已装好待接管（installed）：只在主界面重载（TASK-110 §1.3）；其余状态无动作
+  const download = homeDownloadOf(c.readiness);
+  const back = c.wechat === null ? null : wechatBackOf(c.wechat);
+  paintHome(c.root, {
+    notice: f.notice ?? c.saveNotice,
+    resume,
+    onNew: () => f.openVenue(),
+    onSettings: () => f.openSettings(),
+    onSpectate: () => f.openSpectate(),
+    onRecords: () => f.openRecords(),
+    ...(download === undefined ? {} : { download }),
+    ...(viewportMode() === 'phone' ? { fullscreen: true } : {}),
+    ...(back === null ? {} : { onWechatBack: back }),
+  });
   document.documentElement.setAttribute('data-home-ready', '1'); // 主界面已绘制且按钮已挂监听：冷启动测量的终点（TASK-044 §1.6）
 }
 
@@ -748,6 +778,10 @@ interface Boot {
   readonly player: VoicePlayer;
   /** 图片管线（TASK-100） */
   readonly images: ImagePipeline;
+  /** 下载完再开局（TASK-110；缺省恒就绪） */
+  readonly readiness: ReadinessHandle;
+  /** 返回微信的环境（TASK-110；缺省 null ＝ 不画键） */
+  readonly wechat: WechatEnv | null;
 }
 
 /** 流程装配：ctx 在 flow 之后才建成，故经 getter 取 */
@@ -791,6 +825,8 @@ function appCtx(b: Boot, flow: Flow): AppCtx {
     gallery,
     portraitWrites: Promise.resolve(),
     images,
+    readiness: b.readiness,
+    wechat: b.wechat,
     ctl: saveControl({ kv: b.kv, current: sink.current, portraits: () => gallery.set, schedule, onChange: draw, onReplaced }),
     startConfirm: twoStep(schedule, () => flow.start(), draw),
     writeSettings: settingsWriter(store, sink.commit),
@@ -849,12 +885,18 @@ export async function startApp(root: HTMLElement, seedParam: string | null, auto
   const draw = (): void => drawScreen(ctx);
   const player = voicePlayerOf(() => voiceOn(ctx.settings), () => ctx.settings.volume); // 音量 0 等同关闭（DEC-340 ☑-3）
   const voice = createVoiceSink(player, deps.now ?? (() => performance.now())); // 时钟：生产 performance.now()；测试与假时钟计时器一并注入
-  const boot: Boot = { root, kv, store, loaded, sink: saveSink(kv, loaded), schedule: deps.schedule ?? timerSchedule, draw, voice, player, images: deps.images ?? browserImages() };
+  const readiness = deps.readiness ?? alwaysReady();
+  const images = deps.images ?? browserImages();
+  const boot: Boot = { root, kv, store, loaded, sink: saveSink(kv, loaded), schedule: deps.schedule ?? timerSchedule, draw, voice, player, images, readiness, wechat: deps.wechat ?? null };
   const flow = appFlow(boot, seedParam, deps, () => ctx);
   const ctx = appCtx(boot, flow);
+  const drawHome = (): void => void (flow.screen === 'home' && draw()); // 下载进度 / 微信桥就绪：只在主界面重画（别的屏不打断输入）
+  readiness.onChange(drawHome);
+  document.addEventListener('WeixinJSBridgeReady', drawHome);
   window.addEventListener('resize', draw);
   document.addEventListener('fullscreenchange', draw); // "全屏 / 退出全屏"按钮文字（TASK-109 3b）
-  window.addEventListener('click', () => player.unlock(), true); // 每次点击：首次建 AudioContext 并载入语音包，之后若被挂起再 resume（EV-6.6）
+  // 每次点击：首次建 AudioContext 并载入语音包，之后若被挂起再 resume（EV-6.6）。TASK-110：下载未完成时不载入（否则页面与 SW 各下一遍语音包，F2）
+  window.addEventListener('click', () => void (readiness.state().kind === 'ready' && player.unlock()), true);
   draw();
   if (autoStart) flow.start(); // ?start=1：跳过主界面与准备屏直接开局，用已存难度（复现一局 / 浏览器冒烟用；不经开新局确认）
 }

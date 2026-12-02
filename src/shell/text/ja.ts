@@ -33,6 +33,13 @@ export const ja = {
     recordsBtn: '開く',
     resumeFailed: 'この対局は続けられません（セーブデータが現在のバージョンと一致しません）',
     seedInvalid: 'シードが無効なため、ランダムなシードを使います',
+    /** 下载完再开局（TASK-110 §1.3）：进度、失败、重试、仍然开始；返回微信（§1.4） */
+    downloading: (pct: number) => `ゲームデータをダウンロード中 ${pct}%`,
+    downloadNote: 'ダウンロードが終わると対局を始められます。次回からは待たずに遊べます',
+    downloadFailed: 'ダウンロードが完了しませんでした。通信状況を確認して再試行してください',
+    retry: '再試行',
+    startAnyway: 'このまま始める',
+    wechatBack: 'WeChatに戻る',
   },
   /** 准备屏（app/prep.ts）；三段式说明 ＝ [前文, 粗体, 后文] */
   prep: {

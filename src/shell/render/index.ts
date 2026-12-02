@@ -27,7 +27,7 @@ export { pointsText } from './resultView.js';
 export { relationOf, playerName, windCall, RELATIONS } from './relations.js';
 export { yakuName, TAIWAN_YAKU_NAMES, SICHUAN_YAKU_NAMES } from './yakuNames.js';
 export { gradeOf, yakumanLabel } from './grade.js';
-export { paintTable, STAGE_W, STAGE_H, PHONE_STAGE_W, PHONE_STAGE_H } from './paint.js';
+export { paintTable, fullscreenKey, STAGE_W, STAGE_H, PHONE_STAGE_W, PHONE_STAGE_H } from './paint.js';
 export { avatarNode } from './dom.js';
 export { TILE_ART_NOTE, PORTRAIT_NOTE, VOICE_NOTE } from './credits.js';
 export { assistCells } from './assist.js';

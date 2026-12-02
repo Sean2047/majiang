@@ -31,6 +31,13 @@ export const zhHans = {
     recordsBtn: '打开',
     resumeFailed: '无法继续这局（存档与当前版本不一致）',
     seedInvalid: '种子无效，已改用随机种子',
+    /** 下载完再开局（TASK-110 §1.3）：进度、失败、重试、仍然开始；返回微信（§1.4） */
+    downloading: (pct: number) => `正在下载游戏内容 ${pct}%`,
+    downloadNote: '下载完成后即可开局，之后再打开无需等待',
+    downloadFailed: '下载未完成，请检查网络后重试',
+    retry: '重试',
+    startAnyway: '仍然开始',
+    wechatBack: '返回微信',
   },
   /** 准备屏（app/prep.ts）；三段式说明 ＝ [前文, 粗体, 后文] */
   prep: {

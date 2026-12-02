@@ -48,6 +48,13 @@ export const en = {
     recordsBtn: 'Open',
     resumeFailed: 'Cannot continue this match (the save does not match the current version)',
     seedInvalid: 'Invalid seed; a random seed was used instead',
+    /** 下载完再开局（TASK-110 §1.3）：进度、失败、重试、仍然开始；返回微信（§1.4） */
+    downloading: (pct: number) => `Downloading game data ${pct}%`,
+    downloadNote: 'You can start once the download finishes; next time there is no wait',
+    downloadFailed: 'Download incomplete. Check your connection and try again',
+    retry: 'Retry',
+    startAnyway: 'Start anyway',
+    wechatBack: 'Back to WeChat',
   },
   /** 准备屏（app/prep.ts）；三段式说明 ＝ [前文, 粗体, 后文] */
   prep: {

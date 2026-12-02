@@ -596,9 +596,9 @@ textarea.edit-input{resize:vertical;line-height:1.45}
 #app .stage.phone .cands{height:38px}
 #app .stage.phone .bar .btn{padding:4px 13px;font-size:14px;min-height:38px;min-width:48px}
 /* 全屏 / 恢复图标键（开发者 2026-11-30）：键面无文字，aria-pressed 假 ＝ 向外四角（全屏）、真 ＝ 向内四角（恢复）；八段纯色渐变画角（不用 SVG 数据 URI——其 xmlns 网址被离线包检查拦下），随文字色 */
-#app .stage.phone .bar .btn.icon{padding:4px 10px;display:inline-flex;align-items:center;justify-content:center}
-#app .stage.phone .bar .btn.icon::before{content:"";width:20px;height:20px;background:linear-gradient(currentColor,currentColor) left top/8px 3px,linear-gradient(currentColor,currentColor) left top/3px 8px,linear-gradient(currentColor,currentColor) right top/8px 3px,linear-gradient(currentColor,currentColor) right top/3px 8px,linear-gradient(currentColor,currentColor) left bottom/8px 3px,linear-gradient(currentColor,currentColor) left bottom/3px 8px,linear-gradient(currentColor,currentColor) right bottom/8px 3px,linear-gradient(currentColor,currentColor) right bottom/3px 8px;background-repeat:no-repeat}
-#app .stage.phone .bar .btn.icon[aria-pressed=true]::before{background:linear-gradient(currentColor,currentColor) left 0 top 5px/8px 3px,linear-gradient(currentColor,currentColor) left 5px top 0/3px 8px,linear-gradient(currentColor,currentColor) right 0 top 5px/8px 3px,linear-gradient(currentColor,currentColor) right 5px top 0/3px 8px,linear-gradient(currentColor,currentColor) left 0 bottom 5px/8px 3px,linear-gradient(currentColor,currentColor) left 5px bottom 0/3px 8px,linear-gradient(currentColor,currentColor) right 0 bottom 5px/8px 3px,linear-gradient(currentColor,currentColor) right 5px bottom 0/3px 8px;background-repeat:no-repeat}
+#app .stage.phone .bar .btn.icon,#app .home-head .btn.icon{padding:4px 10px;display:inline-flex;align-items:center;justify-content:center}
+#app .stage.phone .bar .btn.icon::before,#app .home-head .btn.icon::before{content:"";width:20px;height:20px;background:linear-gradient(currentColor,currentColor) left top/8px 3px,linear-gradient(currentColor,currentColor) left top/3px 8px,linear-gradient(currentColor,currentColor) right top/8px 3px,linear-gradient(currentColor,currentColor) right top/3px 8px,linear-gradient(currentColor,currentColor) left bottom/8px 3px,linear-gradient(currentColor,currentColor) left bottom/3px 8px,linear-gradient(currentColor,currentColor) right bottom/8px 3px,linear-gradient(currentColor,currentColor) right bottom/3px 8px;background-repeat:no-repeat}
+#app .stage.phone .bar .btn.icon[aria-pressed=true]::before,#app .home-head .btn.icon[aria-pressed=true]::before{background:linear-gradient(currentColor,currentColor) left 0 top 5px/8px 3px,linear-gradient(currentColor,currentColor) left 5px top 0/3px 8px,linear-gradient(currentColor,currentColor) right 0 top 5px/8px 3px,linear-gradient(currentColor,currentColor) right 5px top 0/3px 8px,linear-gradient(currentColor,currentColor) left 0 bottom 5px/8px 3px,linear-gradient(currentColor,currentColor) left 5px bottom 0/3px 8px,linear-gradient(currentColor,currentColor) right 0 bottom 5px/8px 3px,linear-gradient(currentColor,currentColor) right 5px bottom 0/3px 8px;background-repeat:no-repeat}
 #app .stage.phone .bar .sep{margin:0 4px}
 /* 浮层卡片：不超出舞台，超出时卡内滚动 */
 #app .stage.phone .overlay .card{min-width:0;max-width:calc(100% - 16px);max-height:calc(100% - 12px);overflow-y:auto;padding:12px 18px}
@@ -636,3 +636,12 @@ textarea.edit-input{resize:vertical;line-height:1.45}
 .diag-table th,.diag-table td{border:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}
 .diag-table th{color:var(--ink-dim);font-weight:400;white-space:nowrap}
 .diag-table td{overflow-wrap:anywhere;word-break:break-all}
+/* ── 主界面：标题行的全屏 / 返回微信键、下载进度行（TASK-110 §1.2–§1.4）；都不出现时主界面与改动前相同 ── */
+.home-keys{display:flex;align-items:center;gap:8px}
+#app .home-head .btn.icon{min-width:43px;min-height:34px}
+.home-download{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;background:#12302680;border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.home-download-text{font-size:14px;color:var(--gold)}
+.home-download-bar{flex:1 1 160px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.home-download-fill{height:100%;background:var(--gold)}
+.home-download[data-download=downloading] .home-sub{flex-basis:100%}
+.home-download[data-download=failed] .resume-actions{margin-left:auto}

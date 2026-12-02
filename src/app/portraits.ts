@@ -21,6 +21,9 @@ function urlOf(id: AiId, kind: 'avatar' | 'full'): string | null {
   return URLS[`../assets/ai/ai${id.slice(id.indexOf('-') + 1)}/portrait/${kind}.webp`] ?? null;
 }
 
+/** 全部构建期原图的 URL（TASK-110 §1.3：不支持 SW 的浏览器开局前预加载） */
+export const allPortraitUrls = (): string[] => Object.values(URLS);
+
 /** 换上的图（app 层 Gallery 的 URL 表）；缺省空表 ＝ 全部原图 */
 let replaced: PortraitUrls = {};
 export function setPortraitUrls(u: PortraitUrls): void {
