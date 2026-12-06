@@ -220,6 +220,8 @@ export const zhHant = {
     save: '存檔',
     about: '關於',
     aboutRows: { ruleset: '規則集', aiVersion: 'AI 版本', build: '引擎構建', network: '網絡', tileArt: '牌面圖', portraits: '人物立繪', voice: '語音', license: '許可' },
+    /** 关于区块表格下方的署名（TASK-111 §1.1，DEC-371 ③ A） */
+    maker: '山居聽雨作品',
     title: '設置',
     back: '返回主界面',
     imported: '已導入',

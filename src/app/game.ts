@@ -25,6 +25,8 @@
 //   换上的图在 Gallery（启动时与存档一起读）；每次绘制前 setPortraitUrls（同 setPeopleEdits）；导入 / 删除存档连同图一起替换。
 // TASK-103："更换"面板的"恢复默认"（c.swap.restore）：确认 ⇒ 先删该人换上的图（KV，等待）、成功后再提交去掉该人文字修改的存档（restorePerson）。
 //   图片管线（解码 / 编码 / blob: URL）经 AppDeps.images 注入（生产 browserImages）。
+// TASK-111：存档写入、立绘写入、导入 / 删除都登记进 Boot.writes（inflight.ts）；SW 装好待重载时主界面先等在途写入结束、仍在主界面才重载（§1.3，TD-A76）。
+//   设置屏改为按块重画（settings.ts paintSettings，§1.4）——本层照旧每次改动后 redraw，由 paintSettings 只换变了的块。
 import {
   layoutTable,
   drawnTileOf,
@@ -58,6 +60,8 @@ import type { Flow, FlowOptions, MatchFlow, Screen } from './flow.js';
 import { paintHome } from './home.js';
 import type { HomeDownload, ResumeCard } from './home.js';
 import { alwaysReady, percentOf } from './readiness.js';
+import { createInflight } from './inflight.js';
+import type { Inflight } from './inflight.js';
 import type { ReadinessHandle } from './readiness.js';
 import { wechatBackOf } from './wechat.js';
 import type { WechatEnv } from './wechat.js';
@@ -237,15 +241,15 @@ interface SaveSink {
   readonly writable: () => boolean;
 }
 
-/** 内存里的当前存档 + 异步落盘（不等待、失败静默，EV-7.3）；每次成功写入累计 <html data-save-writes>（冒烟用） */
-function saveSink(kv: KvStore, loaded: Loaded): SaveSink {
+/** 内存里的当前存档 + 异步落盘（不等待、失败静默，EV-7.3；在途登记进 writes，TASK-111）；每次成功写入累计 <html data-save-writes>（冒烟用） */
+function saveSink(kv: KvStore, loaded: Loaded, writes: Inflight): SaveSink {
   let save = loaded.save;
   let writable = loaded.writable;
   const el = document.documentElement;
   const commit = (f: (s: SaveData) => SaveData): void => {
     save = f(save);
     if (!writable) return;
-    void writeSave(kv, save).then((ok) => (ok ? el.setAttribute('data-save-writes', String(Number(el.getAttribute('data-save-writes') ?? '0') + 1)) : undefined));
+    void writes.track(writeSave(kv, save)).then((ok) => (ok ? el.setAttribute('data-save-writes', String(Number(el.getAttribute('data-save-writes') ?? '0') + 1)) : undefined));
   };
   return { current: () => save, commit, replace: (next) => ((save = next), (writable = true)), writable: () => writable };
 }
@@ -371,6 +375,10 @@ interface AppCtx {
   readonly writeSettings: (next: SaveSettings) => void;
   readonly redraw: () => void;
   readonly readiness: ReadinessHandle;
+  /** 在途写入（TASK-111 §1.3） */
+  readonly writes: Inflight;
+  /** 主界面正在等在途写入结束后再重载（不叠第二个等待） */
+  reloadWait: boolean;
   readonly wechat: WechatEnv | null;
   /** 语音播放器（TASK-102：设置屏调音量、试听） */
   readonly player: VoicePlayer;
@@ -400,10 +408,25 @@ function homeDownloadOf(r: ReadinessHandle): HomeDownload | undefined {
   return { pct: percentOf(s), failed: s.kind === 'failed', onRetry: () => r.retry(), onForce: () => r.force() };
 }
 
+/** SW 已装好待接管（installed）：只在主界面重载（TASK-110 §1.3）；其余状态无动作。
+ *  TASK-111 §1.3（M4）：有在途写入 ⇒ 先等全部结束（失败也算结束），等完时仍在主界面才重画主界面（重画时再判、无写入即重载）；
+ *  已离开主界面 ⇒ 不重载，下次回到主界面再判；无写入 ⇒ 立即重载（同改动前） */
+function reloadWhenIdle(c: AppCtx): void {
+  if (c.readiness.state().kind !== 'installed') return;
+  const w = c.writes.idle();
+  if (w === null) return c.readiness.reloadNow();
+  if (c.reloadWait) return;
+  c.reloadWait = true;
+  void w.then(() => {
+    c.reloadWait = false;
+    if (c.flow.screen === 'home') c.redraw();
+  });
+}
+
 function homeScreen(c: AppCtx): void {
   const resume = resumeCardOf(c.flow, c.sink.current());
   const f = c.flow;
-  c.readiness.reloadNow(); // SW 已装好待接管（installed）：只在主界面重载（TASK-110 §1.3）；其余状态无动作
+  reloadWhenIdle(c);
   const download = homeDownloadOf(c.readiness);
   const back = c.wechat === null ? null : wechatBackOf(c.wechat);
   paintHome(c.root, {
@@ -476,7 +499,7 @@ function updatePortraits(c: AppCtx, change: (set: PortraitSet) => PortraitSet | 
     c.gallery.replace(next);
     return true;
   };
-  const done = c.portraitWrites.then(run, run);
+  const done = c.writes.track(c.portraitWrites.then(run, run));
   c.portraitWrites = done.catch(() => undefined);
   return done;
 }
@@ -782,6 +805,8 @@ interface Boot {
   readonly readiness: ReadinessHandle;
   /** 返回微信的环境（TASK-110；缺省 null ＝ 不画键） */
   readonly wechat: WechatEnv | null;
+  /** 在途写入（TASK-111） */
+  readonly writes: Inflight;
 }
 
 /** 流程装配：ctx 在 flow 之后才建成，故经 getter 取 */
@@ -827,7 +852,9 @@ function appCtx(b: Boot, flow: Flow): AppCtx {
     images,
     readiness: b.readiness,
     wechat: b.wechat,
-    ctl: saveControl({ kv: b.kv, current: sink.current, portraits: () => gallery.set, schedule, onChange: draw, onReplaced }),
+    writes: b.writes,
+    reloadWait: false,
+    ctl: saveControl({ kv: b.kv, current: sink.current, portraits: () => gallery.set, schedule, onChange: draw, onReplaced, track: (p) => b.writes.track(p) }),
     startConfirm: twoStep(schedule, () => flow.start(), draw),
     writeSettings: settingsWriter(store, sink.commit),
     redraw: draw,
@@ -887,7 +914,8 @@ export async function startApp(root: HTMLElement, seedParam: string | null, auto
   const voice = createVoiceSink(player, deps.now ?? (() => performance.now())); // 时钟：生产 performance.now()；测试与假时钟计时器一并注入
   const readiness = deps.readiness ?? alwaysReady();
   const images = deps.images ?? browserImages();
-  const boot: Boot = { root, kv, store, loaded, sink: saveSink(kv, loaded), schedule: deps.schedule ?? timerSchedule, draw, voice, player, images, readiness, wechat: deps.wechat ?? null };
+  const writes = createInflight();
+  const boot: Boot = { root, kv, store, loaded, writes, sink: saveSink(kv, loaded, writes), schedule: deps.schedule ?? timerSchedule, draw, voice, player, images, readiness, wechat: deps.wechat ?? null };
   const flow = appFlow(boot, seedParam, deps, () => ctx);
   const ctx = appCtx(boot, flow);
   const drawHome = (): void => void (flow.screen === 'home' && draw()); // 下载进度 / 微信桥就绪：只在主界面重画（别的屏不打断输入）

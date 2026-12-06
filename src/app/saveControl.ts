@@ -68,14 +68,17 @@ export interface SaveControlDeps {
   readonly schedule: Schedule;
   /** 状态变化（消息、删除按钮文案）后重绘 */
   readonly onChange: () => void;
+  /** 导入 / 删除的写入登记为在途（TASK-111 §1.3：主界面重载前等它结束）；缺省不登记 */
+  readonly track?: <T>(p: Promise<T>) => Promise<T>;
 }
 
 export function saveControl(d: SaveControlDeps): SaveControl {
   // 存取字函数而非字符串：导入他语言存档时，提示须按新语言绘制（applyLocale 在重绘时才生效，REVIEW-TASK-094 W1）
   let message: (() => string) | null = null;
+  const track = d.track ?? (<T,>(p: Promise<T>): Promise<T> => p);
   const done = (m: () => string): void => ((message = m), d.onChange());
   const confirmDelete = (): void => {
-    void clearSave(d.kv).then((ok) => {
+    void track(clearSave(d.kv)).then((ok) => {
       if (ok) d.onReplaced(emptySave(d.current().settings), {});
       done(ok ? () => text().settings.deleted : () => text().settings.deleteFailed);
     });
@@ -90,7 +93,7 @@ export function saveControl(d: SaveControlDeps): SaveControl {
     },
     exportText: () => exportSave(d.current(), d.portraits()),
     async importText(body) {
-      const r = await importSave(d.kv, body);
+      const r = await track(importSave(d.kv, body));
       if (r.ok) d.onReplaced(r.save, r.portraits);
       done(r.ok ? () => text().settings.imported : () => text().settings.importFailed(r.reason));
     },

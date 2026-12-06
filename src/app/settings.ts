@@ -10,7 +10,7 @@
 import type { AssistKey, AssistToggles } from '../shell/render/index.js';
 import { DELAY_RANGE, PACING_SPEEDS } from './pacing.js';
 import type { PacingPolicy, PacingSpeed, Schedule } from './pacing.js';
-import { LOCALE_NAMES, LOCALES, text } from '../shell/text/index.js';
+import { currentLocale, LOCALE_NAMES, LOCALES, text } from '../shell/text/index.js';
 import type { Locale } from '../shell/text/index.js';
 import { zhHans } from '../shell/text/zh-Hans.js';
 
@@ -316,15 +316,106 @@ function aboutCard(a: AboutSection): HTMLElement {
       row(t.voice, a.voice),
       row(t.license, a.license),
     ]),
+    maker(),
   );
 }
 
-export function paintSettings(root: HTMLElement, m: SettingsModel): void {
-  const box = node('div', 'settings');
+/** 署名（TASK-111 §1.1，☑-1）：八行表下方一行小字，与区块"注"同样式、不加行名；不进表、不进 credits / CREDITS.txt */
+function maker(): HTMLElement {
+  const n = node('div', 'settings-note', text().settings.maker);
+  n.dataset.maker = '1';
+  return n;
+}
+
+/** 区块（与顶栏）：id → [绘制, 该块显示所依赖的数据]。数据（连同界面语言）不变的块不重画（TASK-111 §1.4） */
+type Part = readonly [build: () => HTMLElement, data: unknown];
+
+function partsOf(m: SettingsModel): Readonly<Record<string, Part>> {
+  const s = m.save;
+  return {
+    head: [() => headOf(m), null],
+    assist: [() => assistCard(m), m.toggles],
+    pacing: [() => pacingCard(m), m.pacing],
+    save: [() => saveCard(s), [s.current, s.size, s.persisted, s.message, s.deleteArmed]],
+    voice: [() => voiceCard(m), [m.voice, m.volume]],
+    language: [() => languageCard(m), m.locale],
+    about: [() => aboutCard(m.about), m.about],
+  };
+}
+
+function headOf(m: SettingsModel): HTMLElement {
   const head = node('div', 'settings-head');
   head.append(node('h1', '', text().settings.title), button('btn ghost', 'back', text().settings.back, m.onBack));
+  return head;
+}
+
+/** 已画出的设置屏：容器、各块的节点与签名（界面语言 ＋ 数据） */
+interface Painted {
+  readonly box: HTMLElement;
+  readonly nodes: Map<string, { el: HTMLElement; sig: string }>;
+}
+const painted = new WeakMap<HTMLElement, Painted>();
+
+const sigOf = (data: unknown): string => `${currentLocale()}|${JSON.stringify(data)}`;
+
+/** 控件的身份（重画后按它找回焦点）：开关 / 按钮 / 滑块的 data-* */
+const FOCUS_KEYS = ['toggle', 'btn', 'volume'] as const;
+function focusKeyOf(el: Element | null | undefined): [string, string] | null {
+  const ds = (el as HTMLElement | null | undefined)?.dataset;
+  if (ds === undefined) return null;
+  for (const k of FOCUS_KEYS) if (ds[k] !== undefined) return [k, ds[k]];
+  return null;
+}
+function findIn(el: HTMLElement, key: readonly [string, string]): HTMLElement | null {
+  if (el.dataset?.[key[0]] === key[1]) return el;
+  for (const c of Array.from(el.children as unknown as ArrayLike<HTMLElement | string>)) {
+    if (typeof c === 'string') continue;
+    const hit = findIn(c, key);
+    if (hit !== null) return hit;
+  }
+  return null;
+}
+
+/**
+ * 设置屏。第一次（或从别的屏回来）整屏画；此后再画（点开关 / 速度档 / 存档区动作 / 切换语言）只换数据变了的那几块：
+ * .settings 容器与其余块原样保留（滚动位置不变），被换块里原本有焦点的控件在新块里找回同一控件再聚焦（TASK-111 §1.4，☑-2）。
+ * 切换语言 ⇒ 签名含界面语言，全部块都换（文字全变），容器仍保留、滚动位置照旧。返回本次新建的块数（M5）。
+ */
+export function paintSettings(root: HTMLElement, m: SettingsModel): number {
+  const parts = partsOf(m);
+  const prev = painted.get(root);
+  if (prev !== undefined && prev.box.parentNode === root) return refresh(prev, parts);
+  const nodes = new Map<string, { el: HTMLElement; sig: string }>();
+  const make = (id: string): HTMLElement => {
+    const [build, data] = parts[id]!;
+    const el = build();
+    nodes.set(id, { el, sig: sigOf(data) });
+    return el;
+  };
+  const box = node('div', 'settings');
   const grid = node('div', 'settings-grid');
-  grid.append(pacingCard(m), saveCard(m.save));
-  box.append(head, assistCard(m), grid, voiceCard(m), languageCard(m), aboutCard(m.about));
+  grid.append(make('pacing'), make('save'));
+  box.append(make('head'), make('assist'), grid, make('voice'), make('language'), make('about'));
   root.replaceChildren(box);
+  painted.set(root, { box, nodes });
+  return nodes.size;
+}
+
+function refresh(p: Painted, parts: Readonly<Record<string, Part>>): number {
+  const top = p.box.scrollTop;
+  const active = (globalThis as { document?: { activeElement?: Element | null } }).document?.activeElement ?? null;
+  let n = 0;
+  for (const [id, cur] of p.nodes) {
+    const [build, data] = parts[id]!;
+    const sig = sigOf(data);
+    if (sig === cur.sig) continue;
+    const key = active !== null && cur.el.contains(active) ? focusKeyOf(active) : null;
+    const el = build();
+    cur.el.replaceWith(el);
+    p.nodes.set(id, { el, sig });
+    n += 1;
+    if (key !== null) findIn(el, key)?.focus({ preventScroll: true });
+  }
+  if (typeof top === 'number' && p.box.scrollTop !== top) p.box.scrollTop = top;
+  return n;
 }

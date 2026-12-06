@@ -8,6 +8,8 @@
 //      已有旧版接管者、新版装好在等待时同样重载：重载后由旧版接管（旧页面 ＋ 旧缓存自洽），新版在全部窗口关闭后生效（不变）。
 //      重载最多一次（会话标记）：重载后仍未受控（如浏览器强制刷新绕过 SW）⇒ 不再挡（就绪）。
 //   ③ 不支持 SW ⇒ 页面自己预加载（立绘 / 头像 / 牌面图、语音分块、AI 脚本；preload 由 main.ts 给），完成即就绪。
+//   ②′ 支持 SW 但注册被拒（如用户关了站点数据，TD-A74，TASK-111 §1.2）⇒ 转走 ③（main.ts 有 SW 时也给 preload 作后备）；此后的重试都走预加载、不再注册。
+//      没有 preload（node 测试）⇒ 照旧 failed。注册成功的路径不变。
 //   离线包（file://）由 main.ts 直接视为就绪（文件都在本机）；node 测试不给 readiness ⇒ 主界面按就绪画。
 // 失败：SW 安装失败（installing 变 redundant）、预加载失败、或 STALL_MS 内进度不动 ⇒ failed（主界面显示"下载未完成"＋"重试"＋"仍然开始"）。
 //   失败分两种：停滞（只是慢）之后进度又来 ⇒ 回到下载中；硬失败（安装作废 / 预加载被拒）之后迟到的进度（同批其他文件此刻才下完）不改状态，
@@ -56,7 +58,7 @@ export interface ReadinessEnv {
   readonly controlled: boolean;
   /** 支持 SW 时：注册（重复调用 ＝ 重试）与进度消息；不支持为 null */
   readonly sw: { register(): Promise<SwRegistration>; onMessage(cb: (data: unknown) => void): void } | null;
-  /** 不支持 SW 时的页面预加载：逐项完成回调进度；null ＝ 不挡 */
+  /** 页面预加载：不支持 SW 时为主路、支持 SW 时为注册被拒的后备（TASK-111）；逐项完成回调进度；null ＝ 无（不支持 SW 时即不挡） */
   readonly preload: ((progress: (done: number, total: number) => void) => Promise<void>) | null;
   /** 本会话是否已为接管重载过一次（读后清除） */
   readonly reloadedOnce: () => boolean;
@@ -92,6 +94,8 @@ class Machine implements ReadinessHandle {
   private cancelStall: () => void = () => undefined;
   /** 当前的 failed 是否为硬失败（迟到的进度不得改回下载中）；重试时清除 */
   private hard = false;
+  /** SW 注册被拒过（TASK-111）：此后（含重试）走预加载 */
+  private refused = false;
 
   constructor(private readonly env: ReadinessEnv) {
     const reloaded = env.reloadedOnce(); // 先读（读后清除），无论是否受控
@@ -174,10 +178,20 @@ class Machine implements ReadinessHandle {
   };
   private start(): void {
     this.arm();
-    if (this.env.sw !== null) {
-      this.env.sw.register().then(this.watch, this.fail);
+    if (this.env.sw !== null && !this.refused) {
+      this.env.sw.register().then(this.watch, this.onRefused);
       return;
     }
+    this.preload();
+  }
+  /** 注册被拒：有预加载 ⇒ 转预加载（进度、停滞、失败、重试同一套）；没有 ⇒ 失败 */
+  private readonly onRefused = (): void => {
+    if (this.env.preload === null || !this.loading()) return this.fail();
+    this.refused = true;
+    this.arm();
+    this.preload();
+  };
+  private preload(): void {
     this.env.preload?.((done, total) => this.progress(done, total)).then(() => {
       this.cancelStall();
       if (this.loading()) this.set(READY);

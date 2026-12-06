@@ -1,4 +1,4 @@
-// app/preload.ts —— 不支持 SW 时的开局前预加载（TASK-110 §1.3 无 SW 路径）：浏览器专用，node 测试不覆盖（smoke:web 第㉓路禁用 SW 的一段覆盖）
+// app/preload.ts —— 不支持 SW 时的开局前预加载（TASK-110 §1.3 无 SW 路径；TASK-111：SW 注册被拒时同样走这里）：浏览器专用，node 测试不覆盖（smoke:web 第㉓路禁用 SW 与注册被拒两段覆盖）
 //
 // 预加载对局里才会用到的产物：牌面图与 32 张立绘 / 头像（Image().decode）、语音包分块（loadVoicePack 的 import()，模块载入后留在模块表）、
 //   AI 脚本（建一次 Worker、收到任一回复即结束，之后开局再建时脚本走 HTTP 缓存）。

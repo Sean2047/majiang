@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildIdHtmlPlugin, TABLES_ALIAS } from './vite.config.mjs';
+import { buildIdHtmlPlugin, stampPlugin, TABLES_ALIAS } from './vite.config.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = 'dist-offline';
@@ -68,7 +68,7 @@ export default {
   resolve: {
     alias: [TABLES_ALIAS, { find: /^\.\/workerTransport\.js$/, replacement: path.join(ROOT, 'src/app/workerTransport.offline.ts') }],
   },
-  plugins: [buildIdHtmlPlugin(id), offlinePlugin()],
+  plugins: [buildIdHtmlPlugin(id), offlinePlugin(), stampPlugin('offline', OUT_DIR)], // 构建记录（TASK-111 §1.5，产物之外）
   worker: { format: 'iife' },
   build: {
     outDir: OUT_DIR,

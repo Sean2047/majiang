@@ -365,6 +365,7 @@ export const en = {
     save: 'Save data',
     about: 'About',
     aboutRows: { ruleset: 'Rulesets', aiVersion: 'AI version', build: 'Engine build', network: 'Network', tileArt: 'Tile art', portraits: 'Portraits', voice: 'Voice', license: 'License' },
+    maker: 'Made by Shanju Tingyu',
     title: 'Settings',
     back: 'Back to home',
     imported: 'Imported',

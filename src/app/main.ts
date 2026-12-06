@@ -31,7 +31,7 @@ function browserReadiness(): ReadinessHandle {
               sw.startMessages();
             },
           },
-    preload: sw === null ? preloadAll : null,
+    preload: preloadAll, // 不支持 SW ⇒ 主路；支持 ⇒ 注册被拒时的后备（TASK-111 §1.2，TD-A74）
     reloadedOnce: () => {
       try {
         const v = sessionStorage.getItem(RELOAD_KEY) !== null;

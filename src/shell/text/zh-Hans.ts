@@ -219,6 +219,8 @@ export const zhHans = {
     save: '存档',
     about: '关于',
     aboutRows: { ruleset: '规则集', aiVersion: 'AI 版本', build: '引擎构建', network: '网络', tileArt: '牌面图', portraits: '人物立绘', voice: '语音', license: '许可' },
+    /** 关于区块表格下方的署名（TASK-111 §1.1，DEC-371 ③ A） */
+    maker: '山居听雨作品',
     title: '设置',
     back: '返回主界面',
     imported: '已导入',
